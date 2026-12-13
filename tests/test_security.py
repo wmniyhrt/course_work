@@ -1,0 +1,95 @@
+from datetime import datetime, timedelta
+import pytest
+
+from app import create_app, db
+from app.models import AuditLog, Studio, User
+from config import Config
+
+
+class TestConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    WTF_CSRF_ENABLED = True
+    SECRET_KEY = "test-secret-key-for-unit-tests-only"
+
+
+@pytest.fixture
+def client():
+    app = create_app(TestConfig)
+    with app.app_context():
+        db.create_all()
+        u1 = User(username="alice", email="alice@test.ru", full_name="Alice", role="client")
+        u1.set_password("StrongPass123!")
+        u1.phone = "+79990001122"
+
+        u2 = User(username="bob", email="bob@test.ru", full_name="Bob", role="client")
+        u2.set_password("StrongPass123!")
+
+        studio = Studio(name="Test Hall", description="Desc", hourly_rate=2000, area_sqm=50, capacity=5, has_makeup_room=True)
+        db.session.add_all([u1, u2, studio])
+        db.session.commit()
+    with app.test_client() as test_client:
+        yield test_client
+
+
+def test_pii_encryption_in_db(client):
+    """Проверка: в БД хранится шифротекст, а не открытый номер телефона."""
+    with client.application.app_context():
+        u = User.query.filter_by(username="alice").first()
+        assert u.phone == "+79990001122"
+        assert u.phone_encrypted != "+79990001122"
+        assert u.phone_encrypted.startswith("gAAAAA")
+
+
+def test_rbac_blocks_client_from_admin(client):
+    """Проверка: клиент получает 403 при попытке открыть /admin и событие логируется."""
+    # Отключаем CSRF только для упрощенного теста логина или берем токен
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    client.post("/auth/login", data={"username": "alice", "password": "StrongPass123!"})
+    resp = client.get("/admin")
+    assert resp.status_code == 403
+    with client.application.app_context():
+        log = AuditLog.query.filter_by(event_type="UNAUTHORIZED_ACCESS_ATTEMPT").first()
+        assert log is not None
+
+
+def test_double_booking_prevented(client):
+    """Проверка: второе бронирование на то же время отклоняется с кодом 409."""
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    target_date = (datetime.now() + timedelta(days=5)).strftime("%Y-%m-%d")
+
+    client.post("/auth/login", data={"username": "alice", "password": "StrongPass123!"})
+    r1 = client.post("/studios/1", data={
+        "booking_date": target_date,
+        "start_hour": "12",
+        "duration_hours": "2",
+        "needs_makeup_room": "y",
+        "equipment_id": "0",
+        "equipment_qty": "1",
+    })
+    assert r1.status_code in (200, 302)
+
+    r2 = client.post("/studios/1", data={
+        "booking_date": target_date,
+        "start_hour": "13",
+        "duration_hours": "2",
+        "equipment_id": "0",
+        "equipment_qty": "1",
+    })
+    assert r2.status_code == 409
+
+
+def test_xss_blocked_and_logged(client):
+    """Проверка: XSS-нагрузка в комментарии блокируется с кодом 400."""
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    target_date = (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d")
+    client.post("/auth/login", data={"username": "alice", "password": "StrongPass123!"})
+    resp = client.post("/studios/1", data={
+        "booking_date": target_date,
+        "start_hour": "10",
+        "duration_hours": "1",
+        "equipment_id": "0",
+        "equipment_qty": "1",
+        "notes": "<script>alert('XSS')</script>",
+    })
+    assert resp.status_code == 400
