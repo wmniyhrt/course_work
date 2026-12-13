@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3">Панель сотрудника: управление заявками</h1>
+    <div class="btn-group btn-group-sm">
+        <a href="?status=pending" class="btn btn-outline-primary {% if status_filter == 'pending' %}active{% endif %}">Ожидают</a>
+        <a href="?status=confirmed" class="btn btn-outline-primary {% if status_filter == 'confirmed' %}active{% endif %}">Подтверждены</a>
+        <a href="?status=all" class="btn btn-outline-primary {% if status_filter == 'all' %}active{% endif %}">Все</a>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Клиент</th>
+                    <th>Зал</th>
+                    <th>Интервал</th>
+                    <th>Сумма</th>
+                    <th>Статус</th>
+                    <th>Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bookings %}
+                <tr>
+                    <td>{{ b.id }}</td>
+                    <td>{{ b.client.username }}</td>
+                    <td>{{ b.studio.name }}</td>
+                    <td class="small">{{ b.start_time.strftime('%d.%m.%Y %H:%M') }} — {{ b.end_time.strftime('%H:%M') }}</td>
+                    <td>{{ b.total_price }} ₽</td>
+                    <td><span class="badge bg-info text-dark">{{ b.status }}</span></td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin.update_booking_status', booking_id=b.id) }}" class="d-flex gap-1">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select name="status" class="form-select form-select-sm w-auto">
+                                <option value="pending" {% if b.status == 'pending' %}selected{% endif %}>pending</option>
+                                <option value="confirmed" {% if b.status == 'confirmed' %}selected{% endif %}>confirmed</option>
+                                <option value="completed" {% if b.status == 'completed' %}selected{% endif %}>completed</option>
+                                <option value="cancelled" {% if b.status == 'cancelled' %}selected{% endif %}>cancelled</option>
+                            </select>
+                            <button class="btn btn-sm btn-primary">OK</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

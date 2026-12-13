@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h3 mb-4">Панель администратора и аудит ИБ</h1>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><div class="card p-3 shadow-sm"><div class="text-muted small">Пользователей</div><div class="h4 mb-0">{{ stats.total_users }}</div></div></div>
+    <div class="col-md-3"><div class="card p-3 shadow-sm"><div class="text-muted small">Всего броней</div><div class="h4 mb-0">{{ stats.total_bookings }}</div></div></div>
+    <div class="col-md-3"><div class="card p-3 shadow-sm"><div class="text-muted small">Записей аудита</div><div class="h4 mb-0">{{ stats.total_logs }}</div></div></div>
+    <div class="col-md-3"><div class="card p-3 shadow-sm border-danger"><div class="text-danger small">Инцидентов ИБ</div><div class="h4 text-danger mb-0">{{ stats.warnings }}</div></div></div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Журнал безопасности (AuditLog)</span>
+        <div class="btn-group btn-group-sm">
+            <a href="?severity=ALL" class="btn btn-outline-secondary {% if severity_filter == 'ALL' %}active{% endif %}">Все</a>
+            <a href="?severity=WARNING" class="btn btn-outline-warning {% if severity_filter == 'WARNING' %}active{% endif %}">WARNING</a>
+            <a href="?severity=CRITICAL" class="btn btn-outline-danger {% if severity_filter == 'CRITICAL' %}active{% endif %}">CRITICAL</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Время</th>
+                    <th>Уровень</th>
+                    <th>Событие</th>
+                    <th>IP</th>
+                    <th>Подробности</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr class="{% if log.severity == 'CRITICAL' %}table-danger{% elif log.severity == 'WARNING' %}table-warning{% endif %}">
+                    <td class="small text-nowrap">{{ log.created_at.strftime('%d.%m %H:%M:%S') }}</td>
+                    <td><span class="badge bg-dark">{{ log.severity }}</span></td>
+                    <td class="small fw-bold">{{ log.event_type }}</td>
+                    <td class="small">{{ log.ip_address }}</td>
+                    <td class="small">{{ log.details }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header">Управление ролями пользователей</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>ID</th><th>Логин</th><th>Email</th><th>Роль</th><th>Изменить</th></tr></thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.username }}</td>
+                    <td>{{ u.email }}</td>
+                    <td><span class="badge bg-primary">{{ u.role }}</span></td>
+                    <td>
+                        <form method="post" action="{{ url_for('admin.change_user_role', user_id=u.id) }}" class="d-flex gap-1">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select name="role" class="form-select form-select-sm w-auto">
+                                <option value="client" {% if u.role == 'client' %}selected{% endif %}>client</option>
+                                <option value="staff" {% if u.role == 'staff' %}selected{% endif %}>staff</option>
+                                <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
+                            </select>
+                            <button class="btn btn-sm btn-outline-primary">Сохранить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

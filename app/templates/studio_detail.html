@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h1 class="h3">{{ studio.name }}</h1>
+                <p class="text-muted">{{ studio.description }}</p>
+                <div class="d-flex gap-3 small">
+                    <span class="badge bg-primary">Тариф: {{ studio.hourly_rate }} руб./час</span>
+                    <span class="badge bg-secondary">Площадь: {{ studio.area_sqm }} м²</span>
+                    <span class="badge bg-info text-dark">Гримерка: {% if studio.has_makeup_room %}Да{% else %}Нет{% endif %}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Календарь занятости зала</span>
+                <input type="date" id="scheduleDate" class="form-control form-control-sm w-auto" value="{{ form.booking_date.data or '' }}">
+            </div>
+            <div class="card-body">
+                <div id="scheduleList">
+                    {% if today_bookings %}
+                        <ul class="list-group list-group-flush">
+                        {% for b in today_bookings %}
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span>{{ b.start_time.strftime('%H:%M') }} — {{ b.end_time.strftime('%H:%M') }}</span>
+                                <span class="badge bg-warning text-dark">{{ b.status }}</span>
+                            </li>
+                        {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-muted small mb-0">На сегодня свободных слотов достаточно — зал свободен.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">Оформление заявки</div>
+            <div class="card-body">
+                <form method="post">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.booking_date.label(class="form-label") }}
+                        {{ form.booking_date(class="form-control") }}
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col">
+                            {{ form.start_hour.label(class="form-label") }}
+                            {{ form.start_hour(class="form-select") }}
+                        </div>
+                        <div class="col">
+                            {{ form.duration_hours.label(class="form-label") }}
+                            {{ form.duration_hours(class="form-control") }}
+                        </div>
+                    </div>
+                    {% if studio.has_makeup_room %}
+                    <div class="form-check mb-3">
+                        {{ form.needs_makeup_room(class="form-check-input") }}
+                        {{ form.needs_makeup_room.label(class="form-check-label") }}
+                    </div>
+                    {% endif %}
+                    <div class="row mb-3">
+                        <div class="col-8">
+                            {{ form.equipment_id.label(class="form-label") }}
+                            {{ form.equipment_id(class="form-select") }}
+                        </div>
+                        <div class="col-4">
+                            {{ form.equipment_qty.label(class="form-label") }}
+                            {{ form.equipment_qty(class="form-control") }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        {{ form.notes.label(class="form-label") }}
+                        {{ form.notes(class="form-control", rows=2) }}
+                    </div>
+                    {{ form.submit(class="btn btn-primary w-100") }}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('scheduleDate').addEventListener('change', async function() {
+    const dt = this.value;
+    if (!dt) return;
+    const resp = await fetch(`/api/studios/{{ studio.id }}/schedule?date=${dt}`);
+    const data = await resp.json();
+    const container = document.getElementById('scheduleList');
+    if (!data.busy_slots || data.busy_slots.length === 0) {
+        container.innerHTML = '<p class="text-muted small mb-0">На выбранную дату зал полностью свободен.</p>';
+        return;
+    }
+    let html = '<ul class="list-group list-group-flush">';
+    for (const s of data.busy_slots) {
+        html += `<li class="list-group-item d-flex justify-content-between">
+            <span>${s.start} — ${s.end} ${s.makeup ? '(+гримерка)' : ''}</span>
+            <span class="badge bg-warning text-dark">${s.status}</span>
+        </li>`;
+    }
+    html += '</ul>';
+    container.innerHTML = html;
+});
+</script>
+{% endblock %}

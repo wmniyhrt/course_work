@@ -1,0 +1,16 @@
+body {
+    background-color: #f8f9fa;
+}
+.navbar-brand {
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+.studio-card {
+    transition: transform 0.15s ease-in-out;
+}
+.studio-card:hover {
+    transform: translateY(-3px);
+}
+.badge-role {
+    font-size: 0.8rem;
+}
