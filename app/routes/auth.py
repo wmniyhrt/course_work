@@ -1,4 +1,6 @@
 import hashlib
+from urllib.parse import urlsplit
+from sqlalchemy.exc import IntegrityError
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
@@ -27,13 +29,15 @@ def register():
                 flash("Обнаружены недопустимые символы (возможная XSS-атака). Действие заблокировано.", "danger")
                 return render_template("register.html", form=form), 400
 
-        if User.query.filter((User.username == form.username.data) | (User.email == form.email.data)).first():
+        username = form.username.data.strip()
+        email = form.email.data.strip().lower()
+        if User.query.filter((User.username == username) | (User.email == email)).first():
             flash("Пользователь с таким логином или email уже существует.", "warning")
             return render_template("register.html", form=form)
 
         user = User(
-            username=form.username.data.strip(),
-            email=form.email.data.strip().lower(),
+            username=username,
+            email=email,
             full_name=form.full_name.data.strip(),
             role="client",
         )
@@ -42,7 +46,12 @@ def register():
         user.passport = form.passport.data.strip() if form.passport.data else None
 
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash("Пользователь с таким логином или email уже существует.", "warning")
+            return render_template("register.html", form=form), 409
 
         log_security_event("USER_REGISTERED", f"Зарегистрирован новый клиент: {user.username}", "INFO", user.id)
         flash("Регистрация прошла успешно! Ваши персональные данные зашифрованы в БД.", "success")
@@ -77,7 +86,11 @@ def login():
         log_security_event("USER_LOGIN", f"Успешный вход в систему ({user.role})", "INFO", user.id)
         flash(f"Добро пожаловать, {user.full_name}!", "success")
         next_page = request.args.get("next")
-        return redirect(next_page or url_for("main.index"))
+        if next_page:
+            parsed = urlsplit(next_page)
+            if not parsed.scheme and not parsed.netloc and next_page.startswith("/") and not next_page.startswith("//") and "\\" not in next_page:
+                return redirect(next_page)
+        return redirect(url_for("main.index"))
 
     return render_template("login.html", form=form)
 

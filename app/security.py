@@ -108,15 +108,13 @@ def verify_active_session():
     if not current_user.is_authenticated:
         return
     raw_token = session.get("sid")
-    if not raw_token:
-        return
-    from app.models import UserSession
-    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-    sess = UserSession.query.filter_by(session_token_hash=token_hash, user_id=current_user.id).first()
-    if sess and sess.is_revoked:
+    from app.models import UserSession, utcnow_naive
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest() if raw_token else None
+    sess = UserSession.query.filter_by(session_token_hash=token_hash, user_id=current_user.id).first() if token_hash else None
+    if not current_user.is_active or not sess or sess.is_revoked or sess.expires_at <= utcnow_naive():
         logout_user()
         session.clear()
-        flash("Ваша сессия была завершена (отозвана).", "warning")
+        flash("Ваша сессия недействительна или истекла. Войдите повторно.", "warning")
 
 
 def role_required(*roles):

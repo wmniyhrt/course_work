@@ -93,3 +93,73 @@ def test_xss_blocked_and_logged(client):
         "notes": "<script>alert('XSS')</script>",
     })
     assert resp.status_code == 400
+
+
+def test_expired_session_rejected(client):
+    from app.models import UserSession, utcnow_naive
+    client.application.config['WTF_CSRF_ENABLED'] = False
+    client.post('/auth/login', data={'username': 'alice', 'password': 'StrongPass123!'})
+    with client.application.app_context():
+        sess = UserSession.query.one()
+        sess.expires_at = utcnow_naive() - timedelta(seconds=1)
+        db.session.commit()
+    assert client.get('/profile').status_code == 302
+
+
+def test_missing_session_rejected(client):
+    client.application.config['WTF_CSRF_ENABLED'] = False
+    client.post('/auth/login', data={'username': 'alice', 'password': 'StrongPass123!'})
+    with client.session_transaction() as session:
+        session.pop('sid')
+    assert client.get('/profile').status_code == 302
+
+
+def test_external_redirect_blocked(client):
+    client.application.config['WTF_CSRF_ENABLED'] = False
+    resp = client.post('/auth/login?next=https://example.com', data={'username': 'alice', 'password': 'StrongPass123!'})
+    assert resp.location == '/'
+
+
+def test_analytics_access_and_no_pii(client):
+    from app.models import Booking
+    client.application.config['WTF_CSRF_ENABLED'] = False
+    client.post('/auth/login', data={'username': 'alice', 'password': 'StrongPass123!'})
+    assert client.get('/admin/analytics/export').status_code == 403
+    with client.application.app_context():
+        u = User.query.filter_by(username='alice').one()
+        u.role = 'admin'
+        start = datetime.now() + timedelta(days=1)
+        db.session.add(Booking(user_id=u.id, studio_id=1, start_time=start, end_time=start+timedelta(hours=2), total_price=4000, status='completed'))
+        db.session.commit()
+    resp = client.get('/admin/analytics/export')
+    assert resp.status_code == 200
+    import csv, io
+    rows = list(csv.DictReader(io.StringIO(resp.data.decode('utf-8-sig')), delimiter=';'))
+    assert rows[0]['bookings_count'] == '1'
+    assert rows[0]['completed_amount_rub'] == '4000.00'
+    assert 'alice' not in resp.data.decode('utf-8-sig')
+    assert 'user_id' not in rows[0]
+
+
+def test_cancelled_booking_cannot_be_restored(client):
+    from app.models import Booking
+    client.application.config['WTF_CSRF_ENABLED'] = False
+    with client.application.app_context():
+        u = User.query.filter_by(username='alice').one()
+        u.role = 'staff'
+        start = datetime.now() + timedelta(days=1)
+        db.session.add(Booking(user_id=u.id, studio_id=1, start_time=start, end_time=start+timedelta(hours=2), total_price=4000, status='cancelled'))
+        db.session.commit()
+    client.post('/auth/login', data={'username':'alice','password':'StrongPass123!'})
+    client.post('/staff/bookings/1/status', data={'status':'confirmed'})
+    with client.application.app_context():
+        assert db.session.get(Booking, 1).status == 'cancelled'
+
+
+def test_csrf_required(client):
+    assert client.post('/auth/login', data={'username':'alice','password':'StrongPass123!'}).status_code == 400
+
+
+def test_invalid_schedule(client):
+    assert client.get('/api/studios/999/schedule').status_code == 404
+    assert client.get('/api/studios/1/schedule?date=invalid').status_code == 400

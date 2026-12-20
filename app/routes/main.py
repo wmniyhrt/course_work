@@ -33,6 +33,8 @@ def index():
 @main_bp.route("/api/studios/<int:studio_id>/schedule")
 def studio_schedule_api(studio_id):
     """Возвращает занятые интервалы зала на указанную дату (для календаря залов)."""
+    if not Studio.query.filter_by(id=studio_id, is_active=True).first():
+        return jsonify({"error": "Зал не найден"}), 404
     date_str = request.args.get("date")
     try:
         target_date = datetime.strptime(date_str, "%Y-%m-%d").date() if date_str else datetime.now().date()
@@ -55,8 +57,8 @@ def studio_schedule_api(studio_id):
 
     slots = [
         {
-            "start": b.start_time.strftime("%H:%M"),
-            "end": b.end_time.strftime("%H:%M"),
+            "start": max(b.start_time, day_start).strftime("%H:%M"),
+            "end": "24:00" if b.end_time >= day_end else b.end_time.strftime("%H:%M"),
             "status": b.status,
             "makeup": b.needs_makeup_room,
         }

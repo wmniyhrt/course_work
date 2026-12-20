@@ -38,6 +38,10 @@ def update_booking_status(booking_id):
         return redirect(url_for("admin.staff_panel"))
 
     old_status = booking.status
+    allowed = {"pending": {"pending", "confirmed", "cancelled"}, "confirmed": {"confirmed", "completed", "cancelled"}, "completed": {"completed"}, "cancelled": {"cancelled"}}
+    if new_status not in allowed.get(old_status, set()):
+        flash("Недопустимый переход статуса заявки.", "warning")
+        return redirect(url_for("admin.staff_panel"))
     booking.status = new_status
     db.session.commit()
     log_security_event(
@@ -86,6 +90,9 @@ def change_user_role(user_id):
         flash("Недопустимая роль.", "danger")
         return redirect(url_for("admin.admin_panel"))
 
+    if user.id == current_user.id and new_role != "admin":
+        flash("Нельзя лишить себя роли администратора.", "warning")
+        return redirect(url_for("admin.admin_panel"))
     old_role = user.role
     user.role = new_role
     db.session.commit()
@@ -97,3 +104,17 @@ def change_user_role(user_id):
     )
     flash(f"Роль пользователя {user.username} обновлена на '{new_role}'.", "success")
     return redirect(url_for("admin.admin_panel"))
+
+
+@admin_bp.route('/admin/analytics/export')
+@login_required
+@role_required('admin')
+def export_analytics():
+    from flask import Response
+    from app.analytics import bookings_csv
+    data = bookings_csv()
+    log_security_event('ANALYTICS_EXPORTED', 'Выгружены агрегированные показатели без ПДн', 'INFO', current_user.id)
+    return Response(data, mimetype='text/csv', headers={
+        'Content-Disposition': 'attachment; filename=photostudio_datalens.csv',
+        'Cache-Control': 'no-store',
+    })

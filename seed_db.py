@@ -1,5 +1,6 @@
 """Скрипт заполнения БД тестовыми данными (не менее 5000 записей в основной таблице bookings)."""
 import random
+import argparse
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -8,11 +9,16 @@ from app.models import AuditLog, Booking, Equipment, Studio, User
 from app.security import encrypt_value
 
 
-def seed():
+def seed(reset=False):
+    random.seed(42)
     app = create_app()
     with app.app_context():
-        db.drop_all()
-        db.create_all()
+        if User.query.first() or Booking.query.first():
+            if not reset:
+                print("База уже содержит данные. Для явного сброса используйте --reset.")
+                return
+            db.drop_all()
+            db.create_all()
 
         # 1. Пользователи (админ, сотрудник, клиенты)
         admin = User(username="admin", email="admin@photostudio.local", full_name="Одиноков Александр (Админ)", role="admin")
@@ -122,4 +128,6 @@ def seed():
 
 
 if __name__ == "__main__":
-    seed()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reset", action="store_true", help="Удалить все текущие данные и заполнить демонстрационными")
+    seed(parser.parse_args().reset)

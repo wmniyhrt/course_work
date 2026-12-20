@@ -36,10 +36,10 @@
                         <form method="post" action="{{ url_for('admin.update_booking_status', booking_id=b.id) }}" class="d-flex gap-1">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <select name="status" class="form-select form-select-sm w-auto">
-                                <option value="pending" {% if b.status == 'pending' %}selected{% endif %}>pending</option>
-                                <option value="confirmed" {% if b.status == 'confirmed' %}selected{% endif %}>confirmed</option>
-                                <option value="completed" {% if b.status == 'completed' %}selected{% endif %}>completed</option>
-                                <option value="cancelled" {% if b.status == 'cancelled' %}selected{% endif %}>cancelled</option>
+                                {% if b.status == "pending" %}<option value="pending" {% if b.status == 'pending' %}selected{% endif %}>Ожидает</option>{% endif %}
+                                {% if b.status in ("pending", "confirmed") %}<option value="confirmed" {% if b.status == 'confirmed' %}selected{% endif %}>Подтверждено</option>{% endif %}
+                                {% if b.status in ("confirmed", "completed") %}<option value="completed" {% if b.status == 'completed' %}selected{% endif %}>Завершено</option>{% endif %}
+                                {% if b.status != "completed" %}<option value="cancelled" {% if b.status == 'cancelled' %}selected{% endif %}>Отменено</option>{% endif %}
                             </select>
                             <button class="btn btn-sm btn-primary">OK</button>
                         </form>

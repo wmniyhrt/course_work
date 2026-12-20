@@ -31,7 +31,7 @@
                         {% endfor %}
                         </ul>
                     {% else %}
-                        <p class="text-muted small mb-0">На сегодня свободных слотов достаточно — зал свободен.</p>
+                        <p class="text-muted small mb-0">На выбранную дату зал свободен.</p>
                     {% endif %}
                 </div>
             </div>
@@ -46,7 +46,7 @@
                     {{ form.hidden_tag() }}
                     <div class="mb-3">
                         {{ form.booking_date.label(class="form-label") }}
-                        {{ form.booking_date(class="form-control") }}
+                        {{ form.booking_date(class="form-control", min=today_iso) }}
                     </div>
                     <div class="row mb-3">
                         <div class="col">
@@ -88,11 +88,19 @@
 
 {% block scripts %}
 <script>
-document.getElementById('scheduleDate').addEventListener('change', async function() {
-    const dt = this.value;
+const scheduleDate = document.getElementById('scheduleDate');
+const bookingDate = document.getElementById('booking_date');
+let requestNumber = 0;
+async function loadSchedule(dt) {
+    const thisRequest = ++requestNumber;
+    scheduleDate.value = dt;
+    bookingDate.value = dt;
     if (!dt) return;
+    try {
     const resp = await fetch(`/api/studios/{{ studio.id }}/schedule?date=${dt}`);
+    if (!resp.ok) throw new Error("schedule");
     const data = await resp.json();
+    if (thisRequest !== requestNumber) return;
     const container = document.getElementById('scheduleList');
     if (!data.busy_slots || data.busy_slots.length === 0) {
         container.innerHTML = '<p class="text-muted small mb-0">На выбранную дату зал полностью свободен.</p>';
@@ -107,6 +115,12 @@ document.getElementById('scheduleDate').addEventListener('change', async functio
     }
     html += '</ul>';
     container.innerHTML = html;
-});
+    } catch (e) {
+        if (thisRequest === requestNumber) document.getElementById('scheduleList').textContent = 'Не удалось загрузить календарь. Повторите попытку.';
+    }
+}
+scheduleDate.addEventListener('change', () => loadSchedule(scheduleDate.value));
+bookingDate.addEventListener('change', () => loadSchedule(bookingDate.value));
+if (scheduleDate.value) loadSchedule(scheduleDate.value);
 </script>
 {% endblock %}

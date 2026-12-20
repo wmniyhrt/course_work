@@ -9,7 +9,12 @@ from wtforms import (
     SubmitField,
     TextAreaField,
 )
-from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange, Optional
+from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange, Optional, ValidationError
+
+
+def bcrypt_length(form, field):
+    if field.data and len(field.data.encode('utf-8')) > 72:
+        raise ValidationError('Пароль должен занимать не более 72 байт в UTF-8.')
 
 
 class RegisterForm(FlaskForm):
@@ -18,14 +23,14 @@ class RegisterForm(FlaskForm):
     full_name = StringField("ФИО", validators=[DataRequired(), Length(min=2, max=120)])
     phone = StringField("Телефон (будет зашифрован в БД)", validators=[Optional(), Length(max=30)])
     passport = StringField("Серия и номер паспорта (для договора, шифруется)", validators=[Optional(), Length(max=30)])
-    password = PasswordField("Пароль", validators=[DataRequired(), Length(min=8, max=64)])
+    password = PasswordField("Пароль", validators=[DataRequired(), Length(min=8, max=64), bcrypt_length])
     confirm_password = PasswordField("Повтор пароля", validators=[DataRequired(), EqualTo("password", message="Пароли не совпадают")])
     submit = SubmitField("Зарегистрироваться")
 
 
 class LoginForm(FlaskForm):
     username = StringField("Логин", validators=[DataRequired()])
-    password = PasswordField("Пароль", validators=[DataRequired()])
+    password = PasswordField("Пароль", validators=[DataRequired(), bcrypt_length])
     submit = SubmitField("Войти")
 
 

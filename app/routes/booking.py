@@ -1,13 +1,14 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy import text
 
 from app import db
 from app.forms import BookingForm, ProfileForm
-from app.models import Booking, BookingEquipment, Equipment, Studio, UserSession
+from app.models import Booking, BookingEquipment, Equipment, Studio, UserSession, utcnow_naive
 from app.security import contains_xss, log_security_event, role_required
 
 booking_bp = Blueprint("booking", __name__)
@@ -16,14 +17,19 @@ booking_bp = Blueprint("booking", __name__)
 @booking_bp.route("/studios/<int:studio_id>", methods=["GET", "POST"])
 def studio_detail(studio_id):
     studio = Studio.query.get_or_404(studio_id)
+    if not studio.is_active:
+        abort(404)
     form = BookingForm()
+    if request.method == "GET":
+        form.booking_date.data = datetime.now().date()
+        form.equipment_id.data = 0
 
     equipment_list = Equipment.query.filter_by(is_active=True).order_by(Equipment.name).all()
     form.equipment_id.choices = [(0, "— Без дополнительного оборудования —")] + [
         (eq.id, f"{eq.name} ({eq.hourly_rate} руб./час)") for eq in equipment_list
     ]
 
-    today = datetime.now().date()
+    today = form.booking_date.data or datetime.now().date()
     day_start = datetime.combine(today, datetime.min.time())
     day_end = day_start + timedelta(days=1)
     today_bookings = (
@@ -50,18 +56,22 @@ def studio_detail(studio_id):
                 user_id=current_user.id,
             )
             flash("В комментарии обнаружен потенциально опасный код (XSS). Заявка отклонена.", "danger")
-            return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings), 400
+            return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings, today_iso=datetime.now().date().isoformat()), 400
 
         start_dt = datetime.combine(form.booking_date.data, datetime.min.time()) + timedelta(hours=form.start_hour.data)
         end_dt = start_dt + timedelta(hours=form.duration_hours.data)
 
         if start_dt < datetime.now():
             flash("Нельзя забронировать зал на прошедшее время.", "warning")
-            return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings)
+            return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings, today_iso=datetime.now().date().isoformat())
 
         # КЛЮЧЕВОЙ МЕХАНИЗМ ИБ (вариант Одинокова А.Р.):
         # Предотвращение двойного бронирования с помощью транзакции и блокировки строки зала (FOR UPDATE)
         try:
+            if db.engine.dialect.name == "sqlite":
+                # SQLite игнорирует FOR UPDATE: захватываем блокировку записи до проверки.
+                db.session.rollback()
+                db.session.execute(text("BEGIN IMMEDIATE"))
             locked_studio = db.session.query(Studio).filter_by(id=studio_id).with_for_update().first()
             if not locked_studio or not locked_studio.is_active:
                 db.session.rollback()
@@ -87,7 +97,7 @@ def studio_detail(studio_id):
                     user_id=current_user.id,
                 )
                 flash("Выбранное время уже занято! Двойное бронирование заблокировано транзакцией БД.", "danger")
-                return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings), 409
+                return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings, today_iso=datetime.now().date().isoformat()), 409
 
             duration = Decimal(form.duration_hours.data)
             total_price = locked_studio.hourly_rate * duration
@@ -105,7 +115,7 @@ def studio_detail(studio_id):
                 if not eq_obj or not eq_obj.is_active:
                     db.session.rollback()
                     flash("Выбранное оборудование недоступно.", "danger")
-                    return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings)
+                    return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings, today_iso=datetime.now().date().isoformat())
 
                 # Подсчет уже занятых единиц оборудования в этот интервал
                 overlapping_eq = (
@@ -122,7 +132,7 @@ def studio_detail(studio_id):
                 if overlapping_eq + selected_qty > eq_obj.quantity_total:
                     db.session.rollback()
                     flash(f"Недостаточно оборудования '{eq_obj.name}' на выбранное время.", "warning")
-                    return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings), 409
+                    return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings, today_iso=datetime.now().date().isoformat()), 409
 
                 total_price += eq_obj.hourly_rate * duration * selected_qty
 
@@ -158,11 +168,11 @@ def studio_detail(studio_id):
             flash(f"Бронирование #{new_booking.id} успешно создано! Сумма: {total_price} руб.", "success")
             return redirect(url_for("booking.profile"))
 
-        except IntegrityError:
+        except (IntegrityError, OperationalError):
             db.session.rollback()
             flash("Ошибка целостности данных при бронировании. Повторите попытку.", "danger")
 
-    return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings)
+    return render_template("studio_detail.html", studio=studio, form=form, today_bookings=today_bookings, today_iso=datetime.now().date().isoformat())
 
 
 @booking_bp.route("/profile", methods=["GET", "POST"])
@@ -195,7 +205,7 @@ def profile():
         .all()
     )
     active_sessions = (
-        UserSession.query.filter_by(user_id=current_user.id, is_revoked=False)
+        UserSession.query.filter_by(user_id=current_user.id, is_revoked=False).filter(UserSession.expires_at > utcnow_naive())
         .order_by(UserSession.created_at.desc())
         .all()
     )
@@ -220,10 +230,13 @@ def cancel_booking(booking_id):
             user_id=current_user.id,
         )
         flash("Вы не можете отменить чужое бронирование.", "danger")
-        return redirect(url_for("booking.profile")), 403
+        abort(403)
 
+    if booking.status not in ("pending", "confirmed"):
+        flash("Эту заявку уже нельзя отменить.", "warning")
+        return redirect(url_for("booking.profile"))
     booking.status = "cancelled"
     db.session.commit()
     log_security_event("BOOKING_CANCELLED", f"Бронь #{booking_id} отменена", "INFO", current_user.id)
     flash(f"Бронирование #{booking_id} отменено.", "info")
-    return redirect(request.referrer or url_for("booking.profile"))
+    return redirect(url_for("booking.profile"))
