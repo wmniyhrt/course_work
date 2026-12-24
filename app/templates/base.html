@@ -3,84 +3,143 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}PhotoStudio IS — Защищённая аренда фотостудий{% endblock %}</title>
+    <title>{% block title %}PhotoStudio IS — Премиальная аренда фотостудий{% endblock %}</title>
     <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4 shadow-sm">
+<body class="d-flex flex-column min-vh-100">
+<nav class="navbar navbar-expand-lg sticky-top ps-navbar">
     <div class="container">
-        <a class="navbar-brand" href="{{ url_for('main.index') }}">PhotoStudio IS</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <a class="navbar-brand" href="{{ url_for('main.index') }}">
+            <span class="ps-brand-mark">P</span>
+            <span>PhotoStudio <span style="color: var(--ps-accent);">IS</span></span>
+        </a>
+        <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Меню">
             <span class="navbar-toggler-icon"></span>
         </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav me-auto">
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto ms-lg-3 gap-lg-1">
                 <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('main.index') }}">Каталог и календарь</a>
+                    <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">Каталог</a>
                 </li>
-                {% if current_user.is_authenticated %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('booking.profile') }}">Личный кабинет</a>
-                    </li>
-                    {% if current_user.role in ('staff', 'admin') %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('admin.staff_panel') }}">Панель сотрудника</a>
-                    </li>
-                    {% endif %}
-                    {% if current_user.role == 'admin' %}
-                    <li class="nav-item">
-                        <a class="nav-link text-warning" href="{{ url_for('admin.admin_panel') }}">Администрирование и ИБ</a>
-                    </li>
-                    {% endif %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'main.services' %}active{% endif %}" href="{{ url_for('main.services') }}">Услуги и техника</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'main.faq' %}active{% endif %}" href="{{ url_for('main.faq') }}">FAQ</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'main.rules' %}active{% endif %}" href="{{ url_for('main.rules') }}">Правила</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'main.contacts' %}active{% endif %}" href="{{ url_for('main.contacts') }}">Контакты</a>
+                </li>
+                {% if current_user.is_authenticated and current_user.role in ('staff', 'admin') %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint == 'admin.staff_panel' %}active{% endif %}" href="{{ url_for('admin.staff_panel') }}">Сотруднику</a>
+                </li>
+                {% endif %}
+                {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.endpoint in ('admin.admin_panel', 'admin.analytics_dashboard') %}active{% endif %}" href="{{ url_for('admin.admin_panel') }}">Администрирование</a>
+                </li>
                 {% endif %}
             </ul>
-            <ul class="navbar-nav align-items-center">
+            <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
                 {% if current_user.is_authenticated %}
-                    <li class="nav-item me-3 text-light small">
+                    <a href="{{ url_for('booking.profile', tab='notifications') }}" class="btn btn-outline-dark btn-sm position-relative" title="Уведомления">
+                        Уведомления
+                        {% if unread_notifications_count and unread_notifications_count > 0 %}
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                            {{ unread_notifications_count }}
+                        </span>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('booking.profile') }}" class="btn btn-dark btn-sm">
                         {{ current_user.username }}
-                        <span class="badge bg-primary badge-role">{{ current_user.role }}</span>
-                    </li>
-                    <li class="nav-item">
-                        <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-outline-light btn-sm">Выйти</button>
-                        </form>
-                    </li>
+                        <span class="badge bg-secondary ms-1 text-uppercase" style="font-size: 0.65rem;">{{ current_user.role }}</span>
+                    </a>
+                    <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-dark btn-sm">Выход</button>
+                    </form>
                 {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('auth.login') }}">Вход</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="btn btn-primary btn-sm ms-2" href="{{ url_for('auth.register') }}">Регистрация</a>
-                    </li>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-dark btn-sm">Войти</a>
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-dark btn-sm">Регистрация</a>
                 {% endif %}
-            </ul>
+            </div>
         </div>
     </div>
 </nav>
 
-<main class="container pb-5">
+<main class="container py-4 flex-grow-1">
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            {% for category, message in messages %}
-                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            {% endfor %}
+            <div class="mb-4">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm border-0 rounded-4 {% if category in ('info', 'success') %}ps-auto-hide{% endif %}" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                    </div>
+                {% endfor %}
+            </div>
         {% endif %}
     {% endwith %}
 
-    {% if form is defined and form.errors %}
-        <div class="alert alert-danger" role="alert"><strong>Проверьте заполненные поля:</strong><ul class="mb-0">
-        {% for field, errors in form.errors.items() %}{% for error in errors %}<li>{{ form[field].label.text }}: {{ error }}</li>{% endfor %}{% endfor %}
-        </ul></div>
-    {% endif %}
     {% block content %}{% endblock %}
 </main>
 
+<footer class="ps-footer mt-auto">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="ps-brand-mark" style="background: var(--ps-accent); color: #fff;">P</span>
+                    <span class="fw-bold fs-5 text-white">PhotoStudio IS</span>
+                </div>
+                <p class="small mb-2" style="max-width: 340px;">
+                    Защищённая информационная система аренды фотостудий с криптографической защитой ПДн (Fernet), ролевым доступом (RBAC) и транзакционным контролем двойного бронирования.
+                </p>
+                <span class="badge rounded-pill" style="background: rgba(176, 141, 87, 0.2); color: #e6cfa4;">
+                    График работы: 08:00 – 23:00 ежедневно
+                </span>
+            </div>
+            <div class="col-6 col-lg-2">
+                <h6 class="text-white mb-3 small text-uppercase" style="letter-spacing: 0.08em;">Разделы</h6>
+                <ul class="list-unstyled small d-flex flex-column gap-2">
+                    <li><a href="{{ url_for('main.index') }}">Каталог залов</a></li>
+                    <li><a href="{{ url_for('main.services') }}">Услуги и техника</a></li>
+                    <li><a href="{{ url_for('main.faq') }}">Частые вопросы</a></li>
+                    <li><a href="{{ url_for('main.rules') }}">Правила аренды</a></li>
+                </ul>
+            </div>
+            <div class="col-6 col-lg-3">
+                <h6 class="text-white mb-3 small text-uppercase" style="letter-spacing: 0.08em;">Безопасность</h6>
+                <ul class="list-unstyled small d-flex flex-column gap-2">
+                    <li>Хеширование паролей: Bcrypt</li>
+                    <li>Шифрование ПДн: Fernet (AES-128)</li>
+                    <li>Защита от SQLi, XSS, CSRF, Brute-Force</li>
+                    <li>Транзакционная блокировка: FOR UPDATE</li>
+                </ul>
+            </div>
+            <div class="col-lg-3">
+                <h6 class="text-white mb-3 small text-uppercase" style="letter-spacing: 0.08em;">Контакты</h6>
+                <p class="small mb-1">г. Курск, ул. Ленина, д. 50</p>
+                <p class="small mb-1">+7 (4712) 55-00-26</p>
+                <p class="small mb-3">hello@photostudio-is.local</p>
+                <a href="{{ url_for('main.contacts') }}" class="btn btn-accent btn-sm">Написать нам</a>
+            </div>
+        </div>
+        <hr class="my-4" style="border-color: rgba(255,255,255,0.12);">
+        <div class="d-flex flex-wrap justify-content-between align-items-center small gap-2">
+            <span>© 2026 PhotoStudio IS · Одиноков А.Р., ЮЗГУ (гр. ИБ-51)</span>
+            <span>Курсовой проект по информационной безопасности</span>
+        </div>
+    </div>
+</footer>
+
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

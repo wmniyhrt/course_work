@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Контакты — PhotoStudio IS{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="ps-card p-4 p-md-5 h-100">
+            <div class="ps-eyebrow mb-1">Связь с нами</div>
+            <h1 class="font-editorial h2 mb-3">Контакты студии</h1>
+            <p class="text-muted small mb-4">Ответим на вопросы по аренде залов, коммерческим съёмкам, подбору светового оборудования и корпоративным тарифам.</p>
+            <div class="d-flex flex-column gap-3 small">
+                <div><div class="text-muted">Адрес</div><div class="fw-semibold fs-6">г. Курск, ул. Ленина, д. 50</div></div>
+                <div><div class="text-muted">Телефон</div><div class="fw-semibold fs-6">+7 (4712) 55-00-26</div></div>
+                <div><div class="text-muted">Email</div><div class="fw-semibold fs-6">hello@photostudio-is.local</div></div>
+                <div><div class="text-muted">Часы работы</div><div class="fw-semibold fs-6">Ежедневно, 08:00 – 23:00</div></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="ps-card p-4 p-md-5 h-100">
+            <h2 class="font-editorial h4 mb-3">Форма обратной связи</h2>
+            <form method="post" class="ps-loading-form">
+                {{ form.hidden_tag() }}
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.name.label.text }}</label>
+                        {{ form.name(class="form-control", placeholder="Ваше имя") }}
+                        {% for e in form.name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.email.label.text }}</label>
+                        {{ form.email(class="form-control", placeholder="you@example.com") }}
+                        {% for e in form.email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ form.subject.label.text }}</label>
+                        {{ form.subject(class="form-control", placeholder="Вопрос по бронированию или оборудованию") }}
+                        {% for e in form.subject.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ form.message.label.text }}</label>
+                        {{ form.message(class="form-control", rows=4, placeholder="Опишите ваш вопрос...") }}
+                        {% for e in form.message.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-dark mt-4 px-4">Отправить сообщение</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

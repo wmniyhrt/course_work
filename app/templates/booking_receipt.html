@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Квитанция бронирования #{{ booking.id }} — PhotoStudio IS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <a href="{{ url_for('booking.profile') }}" class="btn btn-outline-dark btn-sm">← Назад в кабинет</a>
+    <button onclick="window.print()" class="btn btn-dark btn-sm">Распечатать / Сохранить в PDF</button>
+</div>
+
+<div class="ps-card p-4 p-md-5 mx-auto" style="max-width: 760px;">
+    <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="ps-brand-mark">P</span>
+                <span class="fw-bold fs-5">PhotoStudio IS</span>
+            </div>
+            <div class="small text-muted">г. Курск, ул. Ленина, д. 50 · +7 (4712) 55-00-26</div>
+        </div>
+        <div class="text-end">
+            <h1 class="font-editorial h4 mb-1">Бронь #{{ booking.id }}</h1>
+            <span class="ps-status ps-status-{{ booking.status }}">{{ booking.status }}</span>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6">
+            <div class="small text-muted">Клиент</div>
+            <div class="fw-semibold">{{ booking.client.full_name }}</div>
+            <div class="small text-muted">{{ booking.client.email }}</div>
+        </div>
+        <div class="col-sm-6 text-sm-end">
+            <div class="small text-muted">Дата оформления</div>
+            <div class="fw-semibold">{{ booking.created_at.strftime('%d.%m.%Y %H:%M') }}</div>
+        </div>
+        <div class="col-sm-6">
+            <div class="small text-muted">Зал</div>
+            <div class="fw-semibold">{{ booking.studio.name }} ({{ booking.studio.area_sqm }} м²)</div>
+        </div>
+        <div class="col-sm-6 text-sm-end">
+            <div class="small text-muted">Период аренды</div>
+            <div class="fw-semibold">{{ booking.start_time.strftime('%d.%m.%Y') }} · {{ booking.start_time.strftime('%H:%M') }}–{{ booking.end_time.strftime('%H:%M') }} ({{ duration_hours }} ч.)</div>
+        </div>
+    </div>
+
+    <div class="table-responsive mb-4">
+        <table class="table ps-table mb-0">
+            <thead><tr><th>Услуга / позиция</th><th class="text-end">Стоимость</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td>Аренда зала «{{ booking.studio.name }}» ({{ duration_hours }} ч. × {{ "%.2f"|format(booking.studio.hourly_rate) }} ₽)</td>
+                    <td class="text-end">{{ "%.2f"|format(studio_cost) }} ₽</td>
+                </tr>
+                {% if booking.needs_makeup_room %}
+                <tr>
+                    <td>Гримёрная комната</td>
+                    <td class="text-end">{{ "%.2f"|format(makeup_cost) }} ₽</td>
+                </tr>
+                {% endif %}
+                {% for entry in equipment_items %}
+                <tr>
+                    <td>{{ entry.item.equipment.name }} × {{ entry.item.quantity }} ({{ duration_hours }} ч.)</td>
+                    <td class="text-end">{{ "%.2f"|format(entry.cost) }} ₽</td>
+                </tr>
+                {% endfor %}
+                <tr>
+                    <td class="fw-bold fs-5">Итого к оплате</td>
+                    <td class="text-end fw-bold fs-5">{{ "%.2f"|format(booking.total_price) }} ₽</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    {% if booking.notes %}
+    <div class="p-3 rounded-3 small mb-3" style="background: var(--ps-bg); border: 1px solid var(--ps-border);">
+        <strong>Комментарий клиента:</strong> {{ booking.notes }}
+    </div>
+    {% endif %}
+
+    <div class="text-center small text-muted mt-4">
+        Подтверждение сформировано автоматически защищённой ИС PhotoStudio IS.
+    </div>
+</div>
+{% endblock %}

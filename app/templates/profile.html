@@ -1,80 +1,296 @@
 {% extends "base.html" %}
-{% block content %}
-<div class="row g-4">
-    <div class="col-md-5">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header">Персональные данные (шифрование Fernet)</div>
-            <div class="card-body">
-                <form method="post">
-                    {{ form.hidden_tag() }}
-                    <div class="mb-3">{{ form.full_name.label(class="form-label") }}{{ form.full_name(class="form-control") }}</div>
-                    <div class="mb-3">{{ form.phone.label(class="form-label") }}{{ form.phone(class="form-control") }}</div>
-                    <div class="mb-3">{{ form.passport.label(class="form-label") }}{{ form.passport(class="form-control") }}</div>
-                    {{ form.submit(class="btn btn-primary w-100") }}
-                </form>
-            </div>
-        </div>
+{% block title %}Личный кабинет — PhotoStudio IS{% endblock %}
 
-        <div class="card shadow-sm">
-            <div class="card-header">Активные сессии</div>
-            <ul class="list-group list-group-flush">
-                {% for s in active_sessions %}
-                <li class="list-group-item d-flex justify-content-between align-items-center small">
-                    <div>
-                        <div><strong>IP:</strong> {{ s.ip_address }}</div>
-                        <div class="text-muted">{{ s.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
-                    </div>
-                    <form method="post" action="{{ url_for('auth.revoke_session', session_id=s.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="btn btn-outline-danger btn-sm">Завершить</button>
-                    </form>
-                </li>
-                {% endfor %}
-            </ul>
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+        <div class="ps-eyebrow mb-1">Личный кабинет</div>
+        <h1 class="font-editorial h2 mb-0">{{ current_user.full_name }}</h1>
+        <div class="small text-muted">{{ current_user.username }} · {{ current_user.email }} · Роль: <strong class="text-uppercase">{{ current_user.role }}</strong></div>
+    </div>
+    <a href="{{ url_for('main.index') }}#catalog" class="btn btn-dark">Новое бронирование</a>
+</div>
+
+<!-- Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="ps-stat">
+            <div class="ps-stat-value font-editorial">{{ active_bookings|length }}</div>
+            <div class="ps-stat-label">Активных броней</div>
         </div>
     </div>
-
-    <div class="col-md-7">
-        <div class="card shadow-sm">
-            <div class="card-header">Мои бронирования</div>
-            <div class="table-responsive">
-                <table class="table table-sm table-hover mb-0">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Зал</th>
-                            <th>Время</th>
-                            <th>Гримерка</th>
-                            <th>Сумма</th>
-                            <th>Статус</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for b in my_bookings %}
-                        <tr>
-                            <td>{{ b.id }}</td>
-                            <td>{{ b.studio.name }}</td>
-                            <td class="small">{{ b.start_time.strftime('%d.%m.%Y %H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</td>
-                            <td>{% if b.needs_makeup_room %}Да{% else %}Нет{% endif %}</td>
-                            <td>{{ b.total_price }} ₽</td>
-                            <td><span class="badge bg-secondary">{{ b.status }}</span></td>
-                            <td>
-                                {% if b.status in ('pending', 'confirmed') %}
-                                <form method="post" action="{{ url_for('booking.cancel_booking', booking_id=b.id) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button class="btn btn-sm btn-outline-danger">Отменить</button>
-                                </form>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% else %}
-                        <tr><td colspan="7" class="text-center text-muted py-3">У вас пока нет бронирований.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+    <div class="col-6 col-md-3">
+        <div class="ps-stat">
+            <div class="ps-stat-value font-editorial">{{ completed_bookings|length }}</div>
+            <div class="ps-stat-label">Завершено съёмок</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ps-stat">
+            <div class="ps-stat-value font-editorial">{{ favorites|length }}</div>
+            <div class="ps-stat-label">В избранном</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ps-stat">
+            <div class="ps-stat-value font-editorial">{{ "%.0f"|format(total_spent) }} ₽</div>
+            <div class="ps-stat-label">Сумма завершённых</div>
         </div>
     </div>
 </div>
+
+<!-- Navigation Tabs -->
+<ul class="nav ps-tabs gap-2 mb-4" id="profileTabs" role="tablist">
+    <li class="nav-item">
+        <a class="nav-link {% if active_tab == 'bookings' %}active{% endif %}" href="{{ url_for('booking.profile', tab='bookings') }}">Бронирования ({{ my_bookings|length }})</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_tab == 'favorites' %}active{% endif %}" href="{{ url_for('booking.profile', tab='favorites') }}">Избранное ({{ favorites|length }})</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_tab == 'notifications' %}active{% endif %}" href="{{ url_for('booking.profile', tab='notifications') }}">
+            Уведомления
+            {% if unread_notifications_count %}<span class="badge bg-danger ms-1">{{ unread_notifications_count }}</span>{% endif %}
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_tab == 'settings' %}active{% endif %}" href="{{ url_for('booking.profile', tab='settings') }}">Профиль и ПДн</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if active_tab == 'security' %}active{% endif %}" href="{{ url_for('booking.profile', tab='security') }}">Безопасность и сессии</a>
+    </li>
+</ul>
+
+{% if active_tab == 'bookings' %}
+    {% macro render_booking_table(items) %}
+        {% if items %}
+        <div class="table-responsive">
+            <table class="table ps-table mb-0">
+                <thead>
+                    <tr>
+                        <th>№</th>
+                        <th>Зал</th>
+                        <th>Дата и время</th>
+                        <th>Опции</th>
+                        <th>Сумма</th>
+                        <th>Статус</th>
+                        <th class="text-end">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for b in items %}
+                    <tr class="{% if highlight_id == b.id %}table-warning{% endif %}">
+                        <td class="fw-semibold">#{{ b.id }}</td>
+                        <td>
+                            <a href="{{ url_for('booking.studio_detail', studio_id=b.studio_id) }}" class="text-decoration-none text-dark fw-semibold">{{ b.studio.name }}</a>
+                        </td>
+                        <td>
+                            <div>{{ b.start_time.strftime('%d.%m.%Y') }}</div>
+                            <div class="small text-muted">{{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</div>
+                        </td>
+                        <td class="small">
+                            {% if b.needs_makeup_room %}<span class="ps-pill ps-pill-accent me-1">Гримёрная</span>{% endif %}
+                            {% for eq in b.equipment_items %}
+                                <span class="ps-pill">{{ eq.equipment.name }} ×{{ eq.quantity }}</span>
+                            {% endfor %}
+                            {% if not b.needs_makeup_room and not b.equipment_items %}<span class="text-muted">—</span>{% endif %}
+                        </td>
+                        <td class="fw-semibold text-nowrap">{{ "%.2f"|format(b.total_price) }} ₽</td>
+                        <td>
+                            <span class="ps-status ps-status-{{ b.status }}">
+                                {% if b.status == 'pending' %}Ожидает
+                                {% elif b.status == 'confirmed' %}Подтверждено
+                                {% elif b.status == 'completed' %}Завершено
+                                {% else %}Отменено{% endif %}
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ url_for('booking.booking_receipt', booking_id=b.id) }}" class="btn btn-outline-dark btn-sm">Чек / PDF</a>
+                            {% if b.status in ('pending', 'confirmed') %}
+                            <form method="post" action="{{ url_for('booking.cancel_booking', booking_id=b.id) }}" class="d-inline" data-confirm="Отменить бронирование #{{ b.id }}?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Отменить</button>
+                            </form>
+                            {% elif b.status == 'completed' %}
+                            <a href="{{ url_for('booking.studio_detail', studio_id=b.studio_id) }}#reviews" class="btn btn-accent btn-sm">Отзыв</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-muted small">В этой категории пока нет бронирований.</div>
+        {% endif %}
+    {% endmacro %}
+
+    <div class="ps-card overflow-hidden">
+        <div class="p-3 border-bottom" style="background: var(--ps-bg);">
+            <ul class="nav nav-pills gap-2" role="tablist">
+                <li class="nav-item"><button class="nav-link active btn-sm" data-bs-toggle="pill" data-bs-target="#pane-active">Активные ({{ active_bookings|length }})</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#pane-completed">Завершённые ({{ completed_bookings|length }})</button></li>
+                <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#pane-cancelled">Отменённые ({{ cancelled_bookings|length }})</button></li>
+            </ul>
+        </div>
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="pane-active">{{ render_booking_table(active_bookings) }}</div>
+            <div class="tab-pane fade" id="pane-completed">{{ render_booking_table(completed_bookings) }}</div>
+            <div class="tab-pane fade" id="pane-cancelled">{{ render_booking_table(cancelled_bookings) }}</div>
+        </div>
+    </div>
+
+{% elif active_tab == 'favorites' %}
+    {% if favorites %}
+    <div class="row g-4">
+        {% for studio in favorites %}
+        <div class="col-md-6 col-lg-4">
+            <div class="ps-card h-100 overflow-hidden d-flex flex-column">
+                <div class="ps-studio-media" style="height: 190px;">
+                    <img src="{{ url_for('static', filename='img/' ~ studio.image_filename) }}" alt="{{ studio.name }}">
+                    <span class="ps-price-badge">{{ "%.0f"|format(studio.hourly_rate) }} ₽/ч</span>
+                </div>
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                    <h5 class="font-editorial mb-1">{{ studio.name }}</h5>
+                    <div class="small text-muted mb-3">{{ studio.area_sqm }} м² · до {{ studio.capacity }} чел.</div>
+                    <div class="d-flex gap-2 mt-auto">
+                        <a href="{{ url_for('booking.studio_detail', studio_id=studio.id) }}" class="btn btn-dark btn-sm flex-grow-1">Забронировать</a>
+                        <form method="post" action="{{ url_for('main.toggle_favorite', studio_id=studio.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Убрать</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="ps-card p-5 text-center">
+        <h5 class="font-editorial mb-2">В избранном пока пусто</h5>
+        <p class="text-muted small mb-3">Нажмите на сердечко на карточке понравившегося зала в каталоге.</p>
+        <a href="{{ url_for('main.index') }}#catalog" class="btn btn-dark">Перейти в каталог</a>
+    </div>
+    {% endif %}
+
+{% elif active_tab == 'notifications' %}
+    <div class="ps-card overflow-hidden">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center" style="background: var(--ps-bg);">
+            <span class="fw-semibold small">История уведомлений</span>
+            {% if unread_notifications_count %}
+            <form method="post" action="{{ url_for('booking.read_all_notifications') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-dark btn-sm">Отметить все прочитанными</button>
+            </form>
+            {% endif %}
+        </div>
+        {% if notifications %}
+        <div class="list-group list-group-flush">
+            {% for n in notifications %}
+            <div class="list-group-item p-3 {% if not n.is_read %}bg-light{% endif %}">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="fw-semibold {% if not n.is_read %}text-dark{% else %}text-muted{% endif %}">
+                            {% if not n.is_read %}<span class="badge bg-danger rounded-pill me-1" style="font-size: 0.6rem;">NEW</span>{% endif %}
+                            {{ n.title }}
+                        </div>
+                        <div class="small text-muted mt-1">{{ n.message }}</div>
+                    </div>
+                    <span class="small text-muted text-nowrap">{{ n.created_at.strftime('%d.%m %H:%M') }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="p-5 text-center text-muted small">Уведомлений пока нет.</div>
+        {% endif %}
+    </div>
+
+{% elif active_tab == 'settings' %}
+    <div class="ps-card p-4 p-md-5" style="max-width: 680px;">
+        <h3 class="font-editorial h4 mb-1">Редактирование профиля</h3>
+        <p class="small text-muted mb-4">Телефон и паспортные данные шифруются алгоритмом Fernet (AES-128) перед сохранением в БД.</p>
+        <form method="post" action="{{ url_for('booking.profile', tab='settings') }}">
+            {{ form.hidden_tag() }}
+            <input type="hidden" name="action" value="profile">
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">{{ form.full_name.label.text }}</label>
+                {{ form.full_name(class="form-control") }}
+                {% for e in form.full_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">{{ form.phone.label.text }}</label>
+                {{ form.phone(class="form-control") }}
+                {% for e in form.phone.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <div class="mb-4">
+                <label class="form-label small fw-semibold">{{ form.passport.label.text }}</label>
+                {{ form.passport(class="form-control") }}
+                {% for e in form.passport.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+            </div>
+            <button type="submit" class="btn btn-dark px-4">Сохранить изменения</button>
+        </form>
+    </div>
+
+{% elif active_tab == 'security' %}
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="ps-card p-4 h-100">
+                <h3 class="font-editorial h4 mb-3">Смена пароля</h3>
+                <form method="post" action="{{ url_for('booking.profile', tab='security') }}">
+                    {{ pw_form.hidden_tag() }}
+                    <input type="hidden" name="action" value="password">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ pw_form.current_password.label.text }}</label>
+                        {{ pw_form.current_password(class="form-control") }}
+                        {% for e in pw_form.current_password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ pw_form.new_password.label.text }}</label>
+                        {{ pw_form.new_password(class="form-control") }}
+                        {% for e in pw_form.new_password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label small fw-semibold">{{ pw_form.confirm_password.label.text }}</label>
+                        {{ pw_form.confirm_password(class="form-control") }}
+                        {% for e in pw_form.confirm_password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100">Обновить пароль</button>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="ps-card p-4 h-100">
+                <h3 class="font-editorial h4 mb-3">Активные сессии ({{ active_sessions|length }})</h3>
+                <div class="table-responsive">
+                    <table class="table ps-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>IP-адрес</th>
+                                <th>Создана</th>
+                                <th>Истекает</th>
+                                <th class="text-end">Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for s in active_sessions %}
+                            <tr>
+                                <td class="small">{{ s.ip_address or '—' }}</td>
+                                <td class="small">{{ s.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                                <td class="small">{{ s.expires_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                                <td class="text-end">
+                                    <form method="post" action="{{ url_for('auth.revoke_session', session_id=s.id) }}" data-confirm="Завершить эту сессию?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Отозвать</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
 {% endblock %}

@@ -1,7 +1,7 @@
 from flask import Flask, render_template
-from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager
 from flask_bcrypt import Bcrypt
+from flask_login import LoginManager, current_user
+from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 
 from config import Config
@@ -26,8 +26,8 @@ def create_app(config_class=Config):
     login_manager.login_message_category = "warning"
     login_manager.session_protection = "strong"
 
-    from app.models import User
-    from app.security import verify_active_session
+    from app.models import Notification, User
+    from app.security import apply_security_headers, verify_active_session
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -36,6 +36,20 @@ def create_app(config_class=Config):
     @app.before_request
     def check_session_validity():
         verify_active_session()
+
+    @app.after_request
+    def add_headers(response):
+        return apply_security_headers(response)
+
+    @app.context_processor
+    def inject_globals():
+        unread = 0
+        if current_user.is_authenticated:
+            try:
+                unread = Notification.query.filter_by(user_id=current_user.id, is_read=False).count()
+            except Exception:
+                unread = 0
+        return {"unread_notifications_count": unread}
 
     from app.routes.main import main_bp
     from app.routes.auth import auth_bp
@@ -54,6 +68,15 @@ def create_app(config_class=Config):
     @app.errorhandler(404)
     def not_found(e):
         return render_template("errors/404.html"), 404
+
+    @app.errorhandler(429)
+    def too_many(e):
+        return render_template("errors/429.html"), 429
+
+    @app.errorhandler(500)
+    def server_error(e):
+        db.session.rollback()
+        return render_template("errors/500.html"), 500
 
     with app.app_context():
         db.create_all()

@@ -1,25 +1,60 @@
 {% extends "base.html" %}
+{% block title %}Регистрация — PhotoStudio IS{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white">Регистрация клиента</div>
-            <div class="card-body">
-                <form method="post">
-                    {{ form.hidden_tag() }}
-                    <div class="mb-3">{{ form.username.label(class="form-label") }}{{ form.username(class="form-control") }}</div>
-                    <div class="mb-3">{{ form.email.label(class="form-label") }}{{ form.email(class="form-control") }}</div>
-                    <div class="mb-3">{{ form.full_name.label(class="form-label") }}{{ form.full_name(class="form-control") }}</div>
-                    <div class="row mb-3">
-                        <div class="col">{{ form.phone.label(class="form-label") }}{{ form.phone(class="form-control") }}</div>
-                        <div class="col">{{ form.passport.label(class="form-label") }}{{ form.passport(class="form-control") }}</div>
+<div class="row justify-content-center py-3">
+    <div class="col-md-8 col-lg-6">
+        <div class="ps-card p-4 p-md-5 ps-fade-in">
+            <div class="text-center mb-4">
+                <div class="ps-eyebrow mb-1">Защита персональных данных</div>
+                <h1 class="font-editorial h3 mb-1">Создать аккаунт</h1>
+                <p class="small text-muted mb-0">Телефон и паспортные данные шифруются алгоритмом Fernet (AES-128) перед сохранением в БД.</p>
+            </div>
+
+            <form method="post" class="ps-loading-form">
+                {{ form.hidden_tag() }}
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.username.label.text }}</label>
+                        {{ form.username(class="form-control", placeholder="ivan_photo") }}
+                        {% for e in form.username.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
-                    <div class="row mb-3">
-                        <div class="col">{{ form.password.label(class="form-label") }}{{ form.password(class="form-control") }}</div>
-                        <div class="col">{{ form.confirm_password.label(class="form-label") }}{{ form.confirm_password(class="form-control") }}</div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.email.label.text }}</label>
+                        {{ form.email(class="form-control", placeholder="you@example.com") }}
+                        {% for e in form.email.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
                     </div>
-                    {{ form.submit(class="btn btn-success w-100") }}
-                </form>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">{{ form.full_name.label.text }}</label>
+                        {{ form.full_name(class="form-control", placeholder="Иванов Иван Иванович") }}
+                        {% for e in form.full_name.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.phone.label.text }}</label>
+                        {{ form.phone(class="form-control", placeholder="+7 900 123-45-67") }}
+                        {% for e in form.phone.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.passport.label.text }}</label>
+                        {{ form.passport(class="form-control", placeholder="3800 123456") }}
+                        {% for e in form.passport.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.password.label.text }}</label>
+                        {{ form.password(class="form-control", placeholder="Минимум 8 символов") }}
+                        {% for e in form.password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">{{ form.confirm_password.label.text }}</label>
+                        {{ form.confirm_password(class="form-control", placeholder="Повторите пароль") }}
+                        {% for e in form.confirm_password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-dark w-100 py-2 mt-4 mb-3">Создать аккаунт</button>
+            </form>
+
+            <div class="text-center small text-muted">
+                Уже есть аккаунт? <a href="{{ url_for('auth.login') }}" class="fw-semibold text-dark">Войти</a>
             </div>
         </div>
     </div>

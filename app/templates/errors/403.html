@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% block title %}403 — Доступ запрещён{% endblock %}
 {% block content %}
-<div class="text-center py-5">
-    <h1 class="display-4 text-danger">403 — Доступ запрещён</h1>
-    <p class="lead">У вашей роли недостаточно прав для просмотра этого раздела. Попытка зафиксирована в журнале ИБ.</p>
-    <a href="{{ url_for('main.index') }}" class="btn btn-primary">На главную</a>
+<div class="ps-card p-5 text-center mx-auto my-4" style="max-width: 560px;">
+    <div class="display-3 font-editorial fw-bold mb-2" style="color: var(--ps-accent);">403</div>
+    <h1 class="h4 font-editorial mb-2">Доступ запрещён</h1>
+    <p class="text-muted small mb-4">У вашей учётной записи недостаточно прав для просмотра этой страницы. Событие зафиксировано в журнале аудита.</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-dark">Вернуться на главную</a>
 </div>
 {% endblock %}

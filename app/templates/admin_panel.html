@@ -1,80 +1,267 @@
 {% extends "base.html" %}
-{% block content %}
-<h1 class="h3 mb-4">Панель администратора и аудит ИБ</h1>
-<div class="card shadow-sm mb-4"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
-<div><h2 class="h5 mb-1">Аналитика · Yandex DataLens</h2><p class="text-muted small mb-0">Выгрузка количества заявок, часов и стоимости по датам, залам и статусам. Без персональных данных.</p></div>
-<a class="btn btn-primary" href="{{ url_for('admin.export_analytics') }}">Скачать CSV для DataLens</a>
-</div></div>
+{% block title %}Администрирование — PhotoStudio IS{% endblock %}
 
-<div class="row g-3 mb-4">
-    <div class="col-md-3"><div class="card p-3 shadow-sm"><div class="text-muted small">Пользователей</div><div class="h4 mb-0">{{ stats.total_users }}</div></div></div>
-    <div class="col-md-3"><div class="card p-3 shadow-sm"><div class="text-muted small">Всего броней</div><div class="h4 mb-0">{{ stats.total_bookings }}</div></div></div>
-    <div class="col-md-3"><div class="card p-3 shadow-sm"><div class="text-muted small">Записей аудита</div><div class="h4 mb-0">{{ stats.total_logs }}</div></div></div>
-    <div class="col-md-3"><div class="card p-3 shadow-sm border-danger"><div class="text-danger small">Инцидентов ИБ</div><div class="h4 text-danger mb-0">{{ stats.warnings }}</div></div></div>
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+        <div class="ps-eyebrow mb-1">Панель администратора</div>
+        <h1 class="font-editorial h2 mb-0">Управление системой и безопасность</h1>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('admin.analytics_dashboard') }}" class="btn btn-accent">Аналитика и графики</a>
+        <a href="{{ url_for('admin.export_analytics') }}" class="btn btn-outline-dark">Экспорт CSV (DataLens)</a>
+    </div>
 </div>
 
-<div class="card shadow-sm mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Журнал безопасности (AuditLog)</span>
-        <div class="btn-group btn-group-sm">
-            <a href="?severity=ALL" class="btn btn-outline-secondary {% if severity_filter == 'ALL' %}active{% endif %}">Все</a>
-            <a href="?severity=WARNING" class="btn btn-outline-warning {% if severity_filter == 'WARNING' %}active{% endif %}">WARNING</a>
-            <a href="?severity=CRITICAL" class="btn btn-outline-danger {% if severity_filter == 'CRITICAL' %}active{% endif %}">CRITICAL</a>
+<!-- Admin Tabs -->
+<ul class="nav ps-tabs gap-2 mb-4">
+    <li class="nav-item"><a class="nav-link {% if active_tab == 'overview' %}active{% endif %}" href="{{ url_for('admin.admin_panel', tab='overview') }}">Обзор</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_tab == 'users' %}active{% endif %}" href="{{ url_for('admin.admin_panel', tab='users') }}">Пользователи ({{ stats.total_users }})</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_tab == 'studios' %}active{% endif %}" href="{{ url_for('admin.admin_panel', tab='studios') }}">Залы ({{ studios|length }})</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_tab == 'equipment' %}active{% endif %}" href="{{ url_for('admin.admin_panel', tab='equipment') }}">Оборудование ({{ equipment_list|length }})</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_tab == 'feedback' %}active{% endif %}" href="{{ url_for('admin.admin_panel', tab='feedback') }}">Обращения {% if stats.unread_feedback %}<span class="badge bg-danger ms-1">{{ stats.unread_feedback }}</span>{% endif %}</a></li>
+    <li class="nav-item"><a class="nav-link {% if active_tab == 'logs' %}active{% endif %}" href="{{ url_for('admin.admin_panel', tab='logs') }}">Журнал ИБ ({{ stats.warnings }}⚠)</a></li>
+</ul>
+
+{% if active_tab == 'overview' %}
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="ps-stat"><div class="ps-stat-value font-editorial">{{ stats.total_users }}</div><div class="ps-stat-label">Пользователей</div></div></div>
+        <div class="col-6 col-lg-3"><div class="ps-stat"><div class="ps-stat-value font-editorial">{{ stats.total_bookings }}</div><div class="ps-stat-label">Всего бронирований</div></div></div>
+        <div class="col-6 col-lg-3"><div class="ps-stat"><div class="ps-stat-value font-editorial">{{ "%.0f"|format(stats.revenue) }} ₽</div><div class="ps-stat-label">Выручка (подтв. + заверш.)</div></div></div>
+        <div class="col-6 col-lg-3"><div class="ps-stat"><div class="ps-stat-value font-editorial">{{ stats.active_studios }}</div><div class="ps-stat-label">Активных залов</div></div></div>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="ps-card p-4 h-100">
+                <h3 class="font-editorial h5 mb-3">Самый популярный зал</h3>
+                <div class="fs-4 fw-bold mb-1">{{ stats.top_studio }}</div>
+                <div class="small text-muted mb-3">Активных/завершённых броней: {{ stats.top_studio_count }}</div>
+                <a href="{{ url_for('admin.analytics_dashboard') }}" class="btn btn-dark btn-sm">Открыть графики аналитики</a>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="ps-card p-4 h-100">
+                <h3 class="font-editorial h5 mb-3">Состояние информационной безопасности</h3>
+                <div class="d-flex justify-content-between py-2 border-bottom small"><span>Всего событий аудита</span><strong>{{ stats.total_logs }}</strong></div>
+                <div class="d-flex justify-content-between py-2 border-bottom small"><span>Предупреждений / критических</span><strong class="text-danger">{{ stats.warnings }}</strong></div>
+                <div class="d-flex justify-content-between py-2 small"><span>Нерассмотренных обращений</span><strong>{{ stats.unread_feedback }}</strong></div>
+            </div>
         </div>
     </div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead>
-                <tr>
-                    <th>Время</th>
-                    <th>Уровень</th>
-                    <th>Событие</th>
-                    <th>IP</th>
-                    <th>Подробности</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for log in logs %}
-                <tr class="{% if log.severity == 'CRITICAL' %}table-danger{% elif log.severity == 'WARNING' %}table-warning{% endif %}">
-                    <td class="small text-nowrap">{{ log.created_at.strftime('%d.%m %H:%M:%S') }}</td>
-                    <td><span class="badge bg-dark">{{ log.severity }}</span></td>
-                    <td class="small fw-bold">{{ log.event_type }}</td>
-                    <td class="small">{{ log.ip_address }}</td>
-                    <td class="small">{{ log.details }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
 
-<div class="card shadow-sm">
-    <div class="card-header">Управление ролями пользователей</div>
-    <div class="table-responsive">
-        <table class="table table-sm mb-0">
-            <thead><tr><th>ID</th><th>Логин</th><th>Email</th><th>Роль</th><th>Изменить</th></tr></thead>
-            <tbody>
-                {% for u in users %}
-                <tr>
-                    <td>{{ u.id }}</td>
-                    <td>{{ u.username }}</td>
-                    <td>{{ u.email }}</td>
-                    <td><span class="badge bg-primary">{{ u.role }}</span></td>
-                    <td>
-                        <form method="post" action="{{ url_for('admin.change_user_role', user_id=u.id) }}" class="d-flex gap-1">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <select name="role" class="form-select form-select-sm w-auto">
-                                <option value="client" {% if u.role == 'client' %}selected{% endif %}>client</option>
-                                <option value="staff" {% if u.role == 'staff' %}selected{% endif %}>staff</option>
-                                <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
-                            </select>
-                            <button class="btn btn-sm btn-outline-primary">Сохранить</button>
-                        </form>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+{% elif active_tab == 'users' %}
+    <div class="ps-card p-4 mb-4">
+        <h3 class="font-editorial h5 mb-3">Добавить пользователя</h3>
+        <form method="post" action="{{ url_for('admin.create_user') }}" class="row g-2 align-items-end">
+            {{ create_user_form.hidden_tag() }}
+            <div class="col-md-2"><label class="form-label small">Логин</label>{{ create_user_form.username(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Email</label>{{ create_user_form.email(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">ФИО</label>{{ create_user_form.full_name(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Роль</label>{{ create_user_form.role(class="form-select form-select-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Пароль</label>{{ create_user_form.password(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><button class="btn btn-dark btn-sm w-100">Создать</button></div>
+        </form>
     </div>
-</div>
+
+    <div class="ps-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table ps-table mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Пользователь</th>
+                        <th>Email</th>
+                        <th>Роль</th>
+                        <th>Статус</th>
+                        <th class="text-end">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for u in users %}
+                    <tr>
+                        <td>{{ u.id }}</td>
+                        <td>
+                            <div class="fw-semibold">{{ u.full_name }}</div>
+                            <div class="small text-muted">{{ u.username }}</div>
+                        </td>
+                        <td class="small">{{ u.email }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin.change_user_role', user_id=u.id) }}" class="d-inline-flex gap-1">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <select name="role" class="form-select form-select-sm" style="width: auto;">
+                                    <option value="client" {% if u.role == 'client' %}selected{% endif %}>client</option>
+                                    <option value="staff" {% if u.role == 'staff' %}selected{% endif %}>staff</option>
+                                    <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
+                                </select>
+                                <button class="btn btn-outline-dark btn-sm">ОК</button>
+                            </form>
+                        </td>
+                        <td>
+                            {% if u.is_active %}<span class="ps-status ps-status-completed">Активен</span>
+                            {% else %}<span class="ps-status ps-status-cancelled">Блок</span>{% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ url_for('admin.edit_user', user_id=u.id) }}" class="btn btn-outline-dark btn-sm">Изм.</a>
+                            <form method="post" action="{{ url_for('admin.revoke_user_sessions', user_id=u.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-outline-warning btn-sm" title="Сбросить все сессии">Выход</button>
+                            </form>
+                            {% if u.id != current_user.id %}
+                            <form method="post" action="{{ url_for('admin.toggle_user_active', user_id=u.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-outline-{% if u.is_active %}danger{% else %}success{% endif %} btn-sm">
+                                    {% if u.is_active %}Блок{% else %}Разблок{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+{% elif active_tab == 'studios' %}
+    <div class="ps-card p-4 mb-4">
+        <h3 class="font-editorial h5 mb-3">Добавить новый зал</h3>
+        <form method="post" action="{{ url_for('admin.create_studio') }}" class="row g-2 align-items-end">
+            {{ studio_form.hidden_tag() }}
+            <div class="col-md-3"><label class="form-label small">Название</label>{{ studio_form.name(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Цена (₽/ч)</label>{{ studio_form.hourly_rate(class="form-control form-control-sm") }}</div>
+            <div class="col-md-1"><label class="form-label small">м²</label>{{ studio_form.area_sqm(class="form-control form-control-sm") }}</div>
+            <div class="col-md-1"><label class="form-label small">Чел.</label>{{ studio_form.capacity(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Гримёрная ₽</label>{{ studio_form.makeup_room_fee(class="form-control form-control-sm") }}</div>
+            <div class="col-md-3"><button class="btn btn-dark btn-sm w-100">Добавить зал</button></div>
+            <div class="col-md-8"><label class="form-label small">Описание</label>{{ studio_form.description(class="form-control form-control-sm", rows=1) }}</div>
+            <div class="col-md-2 pt-3"><div class="form-check">{{ studio_form.has_makeup_room(class="form-check-input") }}<label class="form-check-label small">Гримёрная</label></div></div>
+            <div class="col-md-2 pt-3"><div class="form-check">{{ studio_form.is_active(class="form-check-input") }}<label class="form-check-label small">Активен</label></div></div>
+        </form>
+    </div>
+
+    <div class="ps-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table ps-table mb-0">
+                <thead>
+                    <tr><th>ID</th><th>Зал</th><th>Тариф</th><th>Площадь</th><th>Вмест.</th><th>Статус</th><th class="text-end">Действия</th></tr>
+                </thead>
+                <tbody>
+                {% for s in studios %}
+                    <tr>
+                        <td>{{ s.id }}</td>
+                        <td class="fw-semibold">{{ s.name }}</td>
+                        <td>{{ "%.0f"|format(s.hourly_rate) }} ₽/ч</td>
+                        <td>{{ s.area_sqm }} м²</td>
+                        <td>{{ s.capacity }} чел.</td>
+                        <td>{% if s.is_active %}<span class="ps-status ps-status-completed">Активен</span>{% else %}<span class="ps-status ps-status-cancelled">Скрыт</span>{% endif %}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ url_for('admin.edit_studio', studio_id=s.id) }}" class="btn btn-outline-dark btn-sm">Изм.</a>
+                            <form method="post" action="{{ url_for('admin.toggle_studio', studio_id=s.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-outline-secondary btn-sm">{% if s.is_active %}Скрыть{% else %}Показать{% endif %}</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+{% elif active_tab == 'equipment' %}
+    <div class="ps-card p-4 mb-4">
+        <h3 class="font-editorial h5 mb-3">Добавить оборудование</h3>
+        <form method="post" action="{{ url_for('admin.create_equipment') }}" class="row g-2 align-items-end">
+            {{ equipment_form.hidden_tag() }}
+            <div class="col-md-3"><label class="form-label small">Название</label>{{ equipment_form.name(class="form-control form-control-sm") }}</div>
+            <div class="col-md-3"><label class="form-label small">Категория</label>{{ equipment_form.category(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Тариф (₽/ч)</label>{{ equipment_form.hourly_rate(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><label class="form-label small">Кол-во</label>{{ equipment_form.quantity_total(class="form-control form-control-sm") }}</div>
+            <div class="col-md-2"><button class="btn btn-dark btn-sm w-100">Добавить</button></div>
+        </form>
+    </div>
+
+    <div class="ps-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table ps-table mb-0">
+                <thead><tr><th>ID</th><th>Название</th><th>Категория</th><th>Тариф</th><th>Шт.</th><th>Статус</th><th class="text-end">Действие</th></tr></thead>
+                <tbody>
+                {% for eq in equipment_list %}
+                    <tr>
+                        <td>{{ eq.id }}</td>
+                        <td class="fw-semibold">{{ eq.name }}</td>
+                        <td>{{ eq.category }}</td>
+                        <td>{{ "%.0f"|format(eq.hourly_rate) }} ₽/ч</td>
+                        <td>{{ eq.quantity_total }}</td>
+                        <td>{% if eq.is_active %}<span class="ps-status ps-status-completed">Активно</span>{% else %}<span class="ps-status ps-status-cancelled">Откл.</span>{% endif %}</td>
+                        <td class="text-end">
+                            <form method="post" action="{{ url_for('admin.toggle_equipment', eq_id=eq.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-outline-secondary btn-sm">{% if eq.is_active %}Отключить{% else %}Включить{% endif %}</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+{% elif active_tab == 'feedback' %}
+    <div class="ps-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table ps-table mb-0">
+                <thead><tr><th>№</th><th>От кого</th><th>Тема и сообщение</th><th>Дата</th><th>Статус</th><th class="text-end">Действие</th></tr></thead>
+                <tbody>
+                {% for m in feedback_messages %}
+                    <tr>
+                        <td>#{{ m.id }}</td>
+                        <td><div class="fw-semibold">{{ m.name }}</div><div class="small text-muted">{{ m.email }}</div></td>
+                        <td><div class="fw-semibold">{{ m.subject }}</div><div class="small text-muted">{{ m.message }}</div></td>
+                        <td class="small text-nowrap">{{ m.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                        <td>{% if m.status == 'resolved' %}<span class="ps-status ps-status-completed">Обработано</span>{% else %}<span class="ps-status ps-status-pending">Новое</span>{% endif %}</td>
+                        <td class="text-end">
+                            {% if m.status != 'resolved' %}
+                            <form method="post" action="{{ url_for('admin.resolve_feedback', msg_id=m.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-dark btn-sm">Готово</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6" class="text-center py-4 text-muted">Обращений пока нет.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+{% elif active_tab == 'logs' %}
+    <div class="d-flex gap-2 mb-3">
+        {% for sev in ['ALL', 'INFO', 'WARNING', 'CRITICAL'] %}
+        <a href="{{ url_for('admin.admin_panel', tab='logs', severity=sev) }}" class="btn btn-sm {% if severity_filter == sev %}btn-dark{% else %}btn-outline-dark{% endif %}">{{ sev }}</a>
+        {% endfor %}
+    </div>
+    <div class="ps-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table ps-table mb-0">
+                <thead><tr><th>Время</th><th>Уровень</th><th>Событие</th><th>IP</th><th>Детали</th></tr></thead>
+                <tbody>
+                {% for log in logs %}
+                    <tr>
+                        <td class="small text-nowrap">{{ log.created_at.strftime('%d.%m %H:%M:%S') }}</td>
+                        <td>
+                            <span class="badge {% if log.severity == 'CRITICAL' %}bg-danger{% elif log.severity == 'WARNING' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ log.severity }}</span>
+                        </td>
+                        <td class="small fw-semibold">{{ log.event_type }}</td>
+                        <td class="small text-muted">{{ log.ip_address or '—' }}</td>
+                        <td class="small">{{ log.details }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
 {% endblock %}

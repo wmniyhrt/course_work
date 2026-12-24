@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Услуги и оборудование — PhotoStudio IS{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <div class="ps-eyebrow mb-1">Прайс-лист</div>
+    <h1 class="font-editorial h2 mb-1">Оборудование и дополнительные услуги</h1>
+    <p class="text-muted">Технику и гримёрную комнату можно добавить при оформлении бронирования любого зала.</p>
+</div>
+
+<div class="row g-4 mb-5">
+    {% for category, items in equipment_categories.items() %}
+    <div class="col-lg-6">
+        <div class="ps-card p-4 h-100">
+            <h2 class="font-editorial h5 mb-3">{{ category }}</h2>
+            <div class="table-responsive">
+                <table class="table ps-table mb-0">
+                    <thead><tr><th>Позиция</th><th class="text-center">Кол-во</th><th class="text-end">Тариф</th></tr></thead>
+                    <tbody>
+                    {% for eq in items %}
+                        <tr>
+                            <td class="fw-semibold">{{ eq.name }}</td>
+                            <td class="text-center">{{ eq.quantity_total }} шт.</td>
+                            <td class="text-end text-nowrap" style="color: var(--ps-accent); font-weight: 600;">{{ "%.0f"|format(eq.hourly_rate) }} ₽/ч</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="ps-card p-4 p-md-5">
+    <h2 class="font-editorial h4 mb-3">Тарифы на аренду залов</h2>
+    <div class="table-responsive">
+        <table class="table ps-table mb-0">
+            <thead><tr><th>Зал</th><th>Площадь</th><th>Вместимость</th><th>Гримёрная</th><th class="text-end">Цена за час</th></tr></thead>
+            <tbody>
+            {% for s in studios %}
+                <tr>
+                    <td><a href="{{ url_for('booking.studio_detail', studio_id=s.id) }}" class="fw-semibold text-dark text-decoration-none">{{ s.name }}</a></td>
+                    <td>{{ s.area_sqm }} м²</td>
+                    <td>до {{ s.capacity }} чел.</td>
+                    <td>{% if s.has_makeup_room %}+{{ "%.0f"|format(s.makeup_room_fee) }} ₽{% else %}—{% endif %}</td>
+                    <td class="text-end fw-bold">{{ "%.0f"|format(s.hourly_rate) }} ₽/ч</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

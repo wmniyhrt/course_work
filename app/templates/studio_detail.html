@@ -1,126 +1,286 @@
 {% extends "base.html" %}
+{% block title %}{{ studio.name }} — Бронирование | PhotoStudio IS{% endblock %}
+
 {% block content %}
-<div class="row g-4">
-    <div class="col-md-7">
-        <div class="card shadow-sm mb-4">
-            <div class="card-body">
-                <h1 class="h3">{{ studio.name }}</h1>
-                <p class="text-muted">{{ studio.description }}</p>
-                <div class="d-flex gap-3 small">
-                    <span class="badge bg-primary">Тариф: {{ studio.hourly_rate }} руб./час</span>
-                    <span class="badge bg-secondary">Площадь: {{ studio.area_sqm }} м²</span>
-                    <span class="badge bg-info text-dark">Гримерка: {% if studio.has_makeup_room %}Да{% else %}Нет{% endif %}</span>
+<div class="mb-3">
+    <a href="{{ url_for('main.index') }}#catalog" class="text-decoration-none text-muted small">&larr; Вернуться в каталог залов</a>
+</div>
+
+<div class="row g-4" id="booking-app"
+     data-studio-id="{{ studio.id }}"
+     data-hourly-rate="{{ studio.hourly_rate }}"
+     data-has-makeup="{{ '1' if studio.has_makeup_room else '0' }}"
+     data-makeup-fee="{{ studio.makeup_room_fee }}"
+     data-equipment-prices='{{ equipment_prices | tojson }}'
+     data-equipment-names='{{ equipment_names | tojson }}'>
+
+    <!-- Left: Studio Details & Gallery -->
+    <div class="col-lg-7">
+        <div class="ps-card overflow-hidden mb-4">
+            <div style="height: 390px; overflow: hidden; background: var(--ps-surface-alt);">
+                <img src="{{ url_for('static', filename='img/' ~ studio.image_filename) }}" alt="{{ studio.name }}" class="w-100 h-100" style="object-fit: cover;">
+            </div>
+            <div class="p-4 p-md-5">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                    <div>
+                        <div class="ps-eyebrow mb-1">Фотозал #{{ studio.id }}</div>
+                        <h1 class="font-editorial h2 mb-1">{{ studio.name }}</h1>
+                        {% if studio.reviews_count > 0 %}
+                        <div class="small text-muted">
+                            <span style="color: var(--ps-accent);">★ {{ studio.avg_rating }}</span> · {{ studio.reviews_count }} отзыв(ов)
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge rounded-pill px-3 py-2 fs-6" style="background: var(--ps-dark); color: #fff;">
+                            {{ "%.0f"|format(studio.hourly_rate) }} ₽ / ч
+                        </span>
+                        {% if current_user.is_authenticated %}
+                        <form method="post" action="{{ url_for('main.toggle_favorite', studio_id=studio.id) }}" class="m-0">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-dark btn-sm">
+                                {% if is_favorite %}&#9829; В избранном{% else %}&#9825; В избранное{% endif %}
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <p class="text-muted mb-4">{{ studio.description }}</p>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-4">
+                        <div class="p-3 rounded-4 text-center" style="background: var(--ps-bg); border: 1px solid var(--ps-border);">
+                            <div class="fw-bold fs-5">{{ studio.area_sqm }} м²</div>
+                            <div class="small text-muted">Площадь</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-3 rounded-4 text-center" style="background: var(--ps-bg); border: 1px solid var(--ps-border);">
+                            <div class="fw-bold fs-5">до {{ studio.capacity }}</div>
+                            <div class="small text-muted">Человек</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-3 rounded-4 text-center" style="background: var(--ps-bg); border: 1px solid var(--ps-border);">
+                            <div class="fw-bold fs-5">{% if studio.has_makeup_room %}Есть{% else %}Нет{% endif %}</div>
+                            <div class="small text-muted">Гримёрная</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="ps-pill">Естественный свет</span>
+                    <span class="ps-pill">Кондиционер</span>
+                    <span class="ps-pill">Wi-Fi</span>
+                    {% if studio.has_makeup_room %}
+                    <span class="ps-pill ps-pill-accent">Гримёрная (+{{ "%.0f"|format(studio.makeup_room_fee) }} ₽)</span>
+                    {% endif %}
+                    <span class="ps-pill">Защита от двойной брони</span>
                 </div>
             </div>
         </div>
 
-        <div class="card shadow-sm">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span>Календарь занятости зала</span>
-                <input type="date" id="scheduleDate" class="form-control form-control-sm w-auto" value="{{ form.booking_date.data or '' }}">
+        <!-- Reviews Section -->
+        <div class="ps-card p-4 p-md-5" id="reviews">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h3 class="font-editorial h4 mb-0">Отзывы о зале ({{ reviews|length }})</h3>
+                {% if studio.reviews_count > 0 %}
+                <span class="ps-pill ps-pill-accent">Средняя оценка: ★ {{ studio.avg_rating }}</span>
+                {% endif %}
             </div>
-            <div class="card-body">
-                <div id="scheduleList">
-                    {% if today_bookings %}
-                        <ul class="list-group list-group-flush">
-                        {% for b in today_bookings %}
-                            <li class="list-group-item d-flex justify-content-between">
-                                <span>{{ b.start_time.strftime('%H:%M') }} — {{ b.end_time.strftime('%H:%M') }}</span>
-                                <span class="badge bg-warning text-dark">{{ b.status }}</span>
-                            </li>
-                        {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p class="text-muted small mb-0">На выбранную дату зал свободен.</p>
-                    {% endif %}
+
+            {% if can_review %}
+            <form method="post" action="{{ url_for('booking.add_review', studio_id=studio.id) }}" class="p-3 rounded-4 mb-4" style="background: var(--ps-bg); border: 1px solid var(--ps-border);">
+                {{ review_form.hidden_tag() }}
+                <div class="row g-2 mb-2">
+                    <div class="col-sm-5">
+                        <label class="form-label small fw-semibold">{{ review_form.rating.label.text }}</label>
+                        {{ review_form.rating(class="form-select") }}
+                    </div>
                 </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">{{ review_form.comment.label.text }}</label>
+                    {{ review_form.comment(class="form-control", rows=2, placeholder="Поделитесь впечатлениями о зале и свете...") }}
+                </div>
+                <button type="submit" class="btn btn-dark btn-sm">Опубликовать отзыв</button>
+            </form>
+            {% endif %}
+
+            {% if reviews %}
+            <div class="d-flex flex-column gap-3">
+                {% for rev in reviews %}
+                <div class="p-3 rounded-4" style="border: 1px solid var(--ps-border);">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold">{{ rev.author.full_name }}</span>
+                        <span class="small" style="color: var(--ps-accent);">{{ "★" * rev.rating }}</span>
+                    </div>
+                    <div class="small text-muted mb-2">{{ rev.created_at.strftime('%d.%m.%Y') }}</div>
+                    <p class="small mb-0">{{ rev.comment }}</p>
+                </div>
+                {% endfor %}
             </div>
+            {% else %}
+            <p class="text-muted small mb-0">Отзывов пока нет. Оставить отзыв можно после завершённого бронирования этого зала.</p>
+            {% endif %}
         </div>
     </div>
 
-    <div class="col-md-5">
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white">Оформление заявки</div>
-            <div class="card-body">
-                <form method="post">
-                    {{ form.hidden_tag() }}
-                    <div class="mb-3">
-                        {{ form.booking_date.label(class="form-label") }}
-                        {{ form.booking_date(class="form-control", min=today_iso) }}
+    <!-- Right: Interactive Booking Form -->
+    <div class="col-lg-5">
+        <div class="ps-card p-4 sticky-lg-top" style="top: 90px;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="font-editorial h4 mb-0">Онлайн-бронирование</h2>
+                <span class="ps-pill ps-pill-accent">08:00 – 23:00</span>
+            </div>
+
+            <form method="post" id="booking-form" action="{{ url_for('booking.studio_detail', studio_id=studio.id) }}">
+                {{ form.hidden_tag() }}
+
+                <div class="mb-3">
+                    <label for="booking_date" class="form-label small fw-semibold">{{ form.booking_date.label.text }}</label>
+                    {{ form.booking_date(class="form-control", id="booking_date", min=today_iso) }}
+                    {% for e in form.booking_date.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                </div>
+
+                <!-- Visual busy/free slots -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-semibold">Сетка занятости на <span id="slots-date-label">{{ (form.booking_date.data).strftime('%d.%m.%Y') if form.booking_date.data else today_iso }}</span></span>
+                        <span class="small text-muted">Нажмите на час</span>
                     </div>
-                    <div class="row mb-3">
-                        <div class="col">
-                            {{ form.start_hour.label(class="form-label") }}
-                            {{ form.start_hour(class="form-select") }}
+                    <div id="slots-grid" class="ps-slots-grid">
+                        {% for h in range(8, 23) %}
+                        <button type="button" class="ps-slot free" data-hour="{{ h }}">{{ "%02d:00"|format(h) }}</button>
+                        {% endfor %}
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 mt-2 small text-muted">
+                        <span>● Свободно</span>
+                        <span style="color: var(--ps-danger);">● Занято</span>
+                        <span style="color: var(--ps-dark);">■ Выбрано</span>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label for="start_hour" class="form-label small fw-semibold">{{ form.start_hour.label.text }}</label>
+                        {{ form.start_hour(class="form-select", id="start_hour") }}
+                    </div>
+                    <div class="col-6">
+                        <label for="duration_hours" class="form-label small fw-semibold">{{ form.duration_hours.label.text }}</label>
+                        {{ form.duration_hours(class="form-control", id="duration_hours", min="1", max="12") }}
+                    </div>
+                </div>
+
+                {% if studio.has_makeup_room %}
+                <label class="ps-makeup-box form-switch mb-3" for="needs_makeup_room" style="cursor: pointer;">
+                    <span class="small fw-semibold">Добавить гримёрную комнату (+{{ "%.0f"|format(studio.makeup_room_fee) }} ₽)</span>
+                    {{ form.needs_makeup_room(class="form-check-input m-0", id="needs_makeup_room", role="switch") }}
+                </label>
+                {% endif %}
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label small fw-semibold mb-0">Доп. оборудование</label>
+                        <button type="button" id="btn-add-eq-row" class="btn btn-outline-dark btn-sm py-1 px-2" style="font-size: 0.78rem;">+ Добавить позицию</button>
+                    </div>
+                    <div id="equipment-rows" class="d-flex flex-column gap-2">
+                        <div class="ps-eq-row">
+                            <select name="equipment_ids[]" class="form-select eq-select">
+                                <option value="0">— Без оборудования —</option>
+                                {% for eq in equipment_list %}
+                                <option value="{{ eq.id }}">{{ eq.name }} ({{ "%.0f"|format(eq.hourly_rate) }} ₽/ч)</option>
+                                {% endfor %}
+                            </select>
+                            <input type="number" name="equipment_qtys[]" class="form-control eq-qty text-center" value="1" min="1" max="10" title="Количество">
+                            <button type="button" class="ps-eq-remove" title="Удалить позицию" disabled>&times;</button>
                         </div>
-                        <div class="col">
-                            {{ form.duration_hours.label(class="form-label") }}
-                            {{ form.duration_hours(class="form-control") }}
+                    </div>
+                    <template id="eq-row-template">
+                        <div class="ps-eq-row">
+                            <select name="equipment_ids[]" class="form-select eq-select">
+                                <option value="0">— Выберите оборудование —</option>
+                                {% for eq in equipment_list %}
+                                <option value="{{ eq.id }}">{{ eq.name }} ({{ "%.0f"|format(eq.hourly_rate) }} ₽/ч)</option>
+                                {% endfor %}
+                            </select>
+                            <input type="number" name="equipment_qtys[]" class="form-control eq-qty text-center" value="1" min="1" max="10" title="Количество">
+                            <button type="button" class="ps-eq-remove" title="Удалить позицию">&times;</button>
                         </div>
+                    </template>
+                </div>
+
+                <div class="mb-3">
+                    <label for="notes" class="form-label small fw-semibold">{{ form.notes.label.text }}</label>
+                    {{ form.notes(class="form-control", id="notes", rows=2, placeholder="Например: нужна установка белого бумажного фона") }}
+                </div>
+
+                <!-- Live Cost Breakdown -->
+                <div class="ps-breakdown mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-semibold">Расчёт стоимости</span>
+                        <span id="bd-duration-hint" class="small text-muted">—</span>
                     </div>
-                    {% if studio.has_makeup_room %}
-                    <div class="form-check mb-3">
-                        {{ form.needs_makeup_room(class="form-check-input") }}
-                        {{ form.needs_makeup_room.label(class="form-check-label") }}
+                    <div class="ps-breakdown-row">
+                        <span>Аренда зала</span>
+                        <span id="bd-studio">{{ "%.0f"|format(studio.hourly_rate * 2) }} ₽</span>
                     </div>
-                    {% endif %}
-                    <div class="row mb-3">
-                        <div class="col-8">
-                            {{ form.equipment_id.label(class="form-label") }}
-                            {{ form.equipment_id(class="form-select") }}
-                        </div>
-                        <div class="col-4">
-                            {{ form.equipment_qty.label(class="form-label") }}
-                            {{ form.equipment_qty(class="form-control") }}
-                        </div>
+                    <div class="ps-breakdown-row d-none" id="bd-makeup-row">
+                        <span>Гримёрная комната</span>
+                        <span id="bd-makeup">{{ "%.0f"|format(studio.makeup_room_fee) }} ₽</span>
                     </div>
-                    <div class="mb-3">
-                        {{ form.notes.label(class="form-label") }}
-                        {{ form.notes(class="form-control", rows=2) }}
+                    <div class="ps-breakdown-row d-none" id="bd-eq-row">
+                        <span>Оборудование</span>
+                        <span id="bd-eq">0 ₽</span>
                     </div>
-                    {{ form.submit(class="btn btn-primary w-100") }}
-                </form>
+                    <div class="ps-breakdown-total">
+                        <span>Итого</span>
+                        <span id="bd-total">{{ "%.0f"|format(studio.hourly_rate * 2) }} ₽</span>
+                    </div>
+                </div>
+
+                {% if current_user.is_authenticated %}
+                <button type="button" id="btn-open-booking-confirm" class="btn btn-dark w-100 py-2">
+                    Перейти к подтверждению
+                </button>
+                <button type="submit" class="d-none" aria-hidden="true">Отправить</button>
+                {% else %}
+                <a href="{{ url_for('auth.login', next=url_for('booking.studio_detail', studio_id=studio.id)) }}" class="btn btn-accent w-100 py-2">
+                    Войдите, чтобы забронировать зал
+                </a>
+                {% endif %}
+                <div class="text-center small text-muted mt-2">
+                    Транзакция защищена блокировкой строки БД (`FOR UPDATE`)
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Confirmation Modal -->
+<div class="modal fade" id="bookingConfirmModal" tabindex="-1" aria-labelledby="bookingConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title font-editorial" id="bookingConfirmModalLabel">Подтверждение бронирования</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">Проверьте параметры вашей заявки перед отправкой:</p>
+                <div class="ps-breakdown">
+                    <div class="ps-breakdown-row"><span>Зал</span><strong class="text-dark">{{ studio.name }}</strong></div>
+                    <div class="ps-breakdown-row"><span>Дата</span><strong class="text-dark" id="confirm-date">—</strong></div>
+                    <div class="ps-breakdown-row"><span>Интервал</span><strong class="text-dark" id="confirm-time">—</strong></div>
+                    <div class="ps-breakdown-row"><span>Гримёрная</span><strong class="text-dark" id="confirm-makeup">—</strong></div>
+                    <div class="ps-breakdown-row"><span>Оборудование</span><strong class="text-dark" id="confirm-equipment">—</strong></div>
+                    <div class="ps-breakdown-total"><span>К оплате</span><span id="confirm-total">—</span></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Изменить</button>
+                <button type="button" class="btn btn-accent px-4" id="btn-confirm-booking-submit">Подтвердить и забронировать</button>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-const scheduleDate = document.getElementById('scheduleDate');
-const bookingDate = document.getElementById('booking_date');
-let requestNumber = 0;
-async function loadSchedule(dt) {
-    const thisRequest = ++requestNumber;
-    scheduleDate.value = dt;
-    bookingDate.value = dt;
-    if (!dt) return;
-    try {
-    const resp = await fetch(`/api/studios/{{ studio.id }}/schedule?date=${dt}`);
-    if (!resp.ok) throw new Error("schedule");
-    const data = await resp.json();
-    if (thisRequest !== requestNumber) return;
-    const container = document.getElementById('scheduleList');
-    if (!data.busy_slots || data.busy_slots.length === 0) {
-        container.innerHTML = '<p class="text-muted small mb-0">На выбранную дату зал полностью свободен.</p>';
-        return;
-    }
-    let html = '<ul class="list-group list-group-flush">';
-    for (const s of data.busy_slots) {
-        html += `<li class="list-group-item d-flex justify-content-between">
-            <span>${s.start} — ${s.end} ${s.makeup ? '(+гримерка)' : ''}</span>
-            <span class="badge bg-warning text-dark">${s.status}</span>
-        </li>`;
-    }
-    html += '</ul>';
-    container.innerHTML = html;
-    } catch (e) {
-        if (thisRequest === requestNumber) document.getElementById('scheduleList').textContent = 'Не удалось загрузить календарь. Повторите попытку.';
-    }
-}
-scheduleDate.addEventListener('change', () => loadSchedule(scheduleDate.value));
-bookingDate.addEventListener('change', () => loadSchedule(bookingDate.value));
-if (scheduleDate.value) loadSchedule(scheduleDate.value);
-</script>
 {% endblock %}

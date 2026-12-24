@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Аналитика — PhotoStudio IS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+    <div>
+        <div class="ps-eyebrow mb-1">Аналитический модуль</div>
+        <h1 class="font-editorial h2 mb-0">Статистика бронирований и выручки</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('admin.admin_panel') }}" class="btn btn-outline-dark">← В админ-панель</a>
+        <a href="{{ url_for('admin.export_analytics') }}" class="btn btn-dark">Экспорт CSV (DataLens)</a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="ps-card p-4 h-100">
+            <h3 class="font-editorial h5 mb-3">Количество бронирований по месяцам</h3>
+            <canvas id="chartMonthlyBookings" height="120"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="ps-card p-4 h-100">
+            <h3 class="font-editorial h5 mb-3">Распределение по статусам</h3>
+            <canvas id="chartStatuses" height="170"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="ps-card p-4 h-100">
+            <h3 class="font-editorial h5 mb-3">Популярность фотостудий</h3>
+            <canvas id="chartStudios" height="140"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="ps-card p-4 h-100">
+            <h3 class="font-editorial h5 mb-3">Динамика выручки (₽)</h3>
+            <canvas id="chartRevenue" height="140"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="ps-card p-4">
+    <h3 class="font-editorial h5 mb-3">Наиболее востребованное оборудование</h3>
+    <canvas id="chartEquipment" height="90"></canvas>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const analyticsData = {{ analytics | tojson }};
+if (typeof Chart !== "undefined" && analyticsData) {
+    const accent = "#b08d57";
+    const dark = "#18181b";
+    const palette = ["#18181b", "#b08d57", "#2c6e49", "#9f2d2d", "#5c6bc0", "#78909c"];
+
+    new Chart(document.getElementById("chartMonthlyBookings"), {
+        type: "bar",
+        data: {
+            labels: analyticsData.months || [],
+            datasets: [{ label: "Бронирований", data: analyticsData.monthly_bookings || [], backgroundColor: dark, borderRadius: 6 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    new Chart(document.getElementById("chartStatuses"), {
+        type: "doughnut",
+        data: {
+            labels: analyticsData.status_labels || [],
+            datasets: [{ data: analyticsData.status_values || [], backgroundColor: palette }]
+        },
+        options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("chartStudios"), {
+        type: "bar",
+        data: {
+            labels: analyticsData.studio_labels || [],
+            datasets: [{ label: "Бронирований", data: analyticsData.studio_counts || [], backgroundColor: accent, borderRadius: 6 }]
+        },
+        options: { indexAxis: "y", responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    new Chart(document.getElementById("chartRevenue"), {
+        type: "line",
+        data: {
+            labels: analyticsData.months || [],
+            datasets: [{ label: "Выручка, ₽", data: analyticsData.monthly_revenue || [], borderColor: accent, backgroundColor: "rgba(176,141,87,0.16)", fill: true, tension: 0.35 }]
+        },
+        options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("chartEquipment"), {
+        type: "bar",
+        data: {
+            labels: analyticsData.equipment_labels || [],
+            datasets: [{ label: "Аренд (шт.)", data: analyticsData.equipment_values || [], backgroundColor: "#2c6e49", borderRadius: 6 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+}
+</script>
+{% endblock %}

@@ -1,22 +1,33 @@
 {% extends "base.html" %}
+{% block title %}Вход в систему — PhotoStudio IS{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-5">
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white">Вход в систему</div>
-            <div class="card-body">
-                <form method="post">
-                    {{ form.hidden_tag() }}
-                    <div class="mb-3">
-                        {{ form.username.label(class="form-label") }}
-                        {{ form.username(class="form-control") }}
-                    </div>
-                    <div class="mb-3">
-                        {{ form.password.label(class="form-label") }}
-                        {{ form.password(class="form-control") }}
-                    </div>
-                    {{ form.submit(class="btn btn-primary w-100") }}
-                </form>
+<div class="row justify-content-center py-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="ps-card p-4 p-md-5 ps-fade-in">
+            <div class="text-center mb-4">
+                <span class="ps-brand-mark mb-3" style="width: 48px; height: 48px; font-size: 1.5rem;">P</span>
+                <h1 class="font-editorial h3 mb-1">Вход в личный кабинет</h1>
+                <p class="small text-muted mb-0">Защита от перебора паролей (rate-limit 5 попыток / 10 мин)</p>
+            </div>
+
+            <form method="post" class="ps-loading-form">
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    <label for="username" class="form-label small fw-semibold">{{ form.username.label.text }}</label>
+                    {{ form.username(class="form-control", id="username", placeholder="Введите логин", autocomplete="username") }}
+                    {% for e in form.username.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="mb-4">
+                    <label for="password" class="form-label small fw-semibold">{{ form.password.label.text }}</label>
+                    {{ form.password(class="form-control", id="password", placeholder="Введите пароль", autocomplete="current-password") }}
+                    {% for e in form.password.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+                </div>
+                <button type="submit" class="btn btn-dark w-100 py-2 mb-3">Войти</button>
+            </form>
+
+            <div class="text-center small text-muted">
+                Нет аккаунта? <a href="{{ url_for('auth.register') }}" class="fw-semibold text-dark">Зарегистрироваться</a>
             </div>
         </div>
     </div>

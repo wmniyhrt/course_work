@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}500 — Внутренняя ошибка{% endblock %}
+{% block content %}
+<div class="ps-card p-5 text-center mx-auto my-4" style="max-width: 560px;">
+    <div class="display-3 font-editorial fw-bold mb-2" style="color: var(--ps-accent);">500</div>
+    <h1 class="h4 font-editorial mb-2">Внутренняя ошибка сервера</h1>
+    <p class="text-muted small mb-4">Произошёл непредвиденный сбой. Подробности скрыты из соображений безопасности — попробуйте обновить страницу позже.</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-dark">На главную</a>
+</div>
+{% endblock %}

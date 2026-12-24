@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Редактирование пользователя — PhotoStudio IS{% endblock %}
+{% block content %}
+<div class="mb-3"><a href="{{ url_for('admin.admin_panel', tab='users') }}" class="text-decoration-none text-muted small">← Назад к пользователям</a></div>
+<div class="ps-card p-4 p-md-5 mx-auto" style="max-width: 640px;">
+    <h1 class="font-editorial h3 mb-1">{{ target_user.username }}</h1>
+    <p class="small text-muted mb-4">Редактирование учётной записи #{{ target_user.id }}</p>
+    <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="mb-3"><label class="form-label small fw-semibold">{{ form.full_name.label.text }}</label>{{ form.full_name(class="form-control") }}</div>
+        <div class="mb-3"><label class="form-label small fw-semibold">{{ form.email.label.text }}</label>{{ form.email(class="form-control") }}</div>
+        <div class="mb-3"><label class="form-label small fw-semibold">{{ form.phone.label.text }}</label>{{ form.phone(class="form-control") }}</div>
+        <div class="mb-3"><label class="form-label small fw-semibold">{{ form.role.label.text }}</label>{{ form.role(class="form-select") }}</div>
+        <div class="form-check form-switch mb-3">{{ form.is_active(class="form-check-input") }}<label class="form-check-label small fw-semibold">{{ form.is_active.label.text }}</label></div>
+        <div class="mb-4"><label class="form-label small fw-semibold">{{ form.new_password.label.text }}</label>{{ form.new_password(class="form-control", placeholder="Оставьте пустым, чтобы не менять") }}</div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-dark px-4">Сохранить</button>
+            <a href="{{ url_for('admin.admin_panel', tab='users') }}" class="btn btn-outline-dark">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

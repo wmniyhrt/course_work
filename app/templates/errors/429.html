@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}429 — Слишком много запросов{% endblock %}
+{% block content %}
+<div class="ps-card p-5 text-center mx-auto my-4" style="max-width: 560px;">
+    <div class="display-3 font-editorial fw-bold mb-2" style="color: var(--ps-danger);">429</div>
+    <h1 class="h4 font-editorial mb-2">Временная блокировка</h1>
+    <p class="text-muted small mb-4">Превышен лимит неудачных попыток входа. Пожалуйста, подождите несколько минут и повторите попытку.</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-dark">На главную</a>
+</div>
+{% endblock %}

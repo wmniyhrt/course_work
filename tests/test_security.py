@@ -163,3 +163,74 @@ def test_csrf_required(client):
 def test_invalid_schedule(client):
     assert client.get('/api/studios/999/schedule').status_code == 404
     assert client.get('/api/studios/1/schedule?date=invalid').status_code == 400
+
+
+def test_login_rate_limit_blocks_bruteforce(client):
+    """Проверка: после 5 неудачных попыток входа возвращается HTTP 429."""
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    for _ in range(5):
+        resp = client.post("/auth/login", data={"username": "alice", "password": "WrongPassword!"})
+        assert resp.status_code == 401
+    blocked = client.post("/auth/login", data={"username": "alice", "password": "StrongPass123!"})
+    assert blocked.status_code == 429
+    with client.application.app_context():
+        log = AuditLog.query.filter_by(event_type="RATE_LIMIT_LOCKOUT").first()
+        assert log is not None
+
+
+def test_security_headers_present(client):
+    """Проверка: заголовки безопасности добавляются ко всем ответам."""
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("X-Frame-Options") == "DENY"
+    assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+
+def test_catalog_filters_and_info_pages(client):
+    """Проверка: фильтрация каталога и новые информационные страницы."""
+    assert client.get("/?q=Test&min_price=1000&max_price=3000&min_area=30&min_capacity=2&makeup=1&sort=price_asc").status_code == 200
+    for path in ("/services", "/faq", "/rules", "/contacts"):
+        assert client.get(path).status_code == 200
+
+
+def test_favorite_studio_toggle(client):
+    """Проверка: добавление и удаление студии из избранного."""
+    from app.models import FavoriteStudio
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    client.post("/auth/login", data={"username": "alice", "password": "StrongPass123!"})
+    client.post("/studios/1/favorite")
+    with client.application.app_context():
+        assert FavoriteStudio.query.count() == 1
+    client.post("/studios/1/favorite")
+    with client.application.app_context():
+        assert FavoriteStudio.query.count() == 0
+
+
+def test_working_hours_validation(client):
+    """Проверка: нельзя забронировать время позже 23:00."""
+    from app.models import Booking
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    client.post("/auth/login", data={"username": "alice", "password": "StrongPass123!"})
+    target_date = (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d")
+    client.post("/studios/1", data={
+        "booking_date": target_date,
+        "start_hour": "20",
+        "duration_hours": "5",
+        "equipment_id": "0",
+        "equipment_qty": "1",
+    })
+    with client.application.app_context():
+        assert Booking.query.count() == 0
+
+
+def test_contacts_feedback_xss_blocked(client):
+    """Проверка: XSS в форме обратной связи отклоняется с кодом 400."""
+    client.application.config["WTF_CSRF_ENABLED"] = False
+    resp = client.post("/contacts", data={
+        "name": "Tester",
+        "email": "tester@example.com",
+        "subject": "Question",
+        "message": "<script>alert(1)</script> test message",
+    })
+    assert resp.status_code == 400

@@ -8,6 +8,16 @@ def utcnow_naive():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+STUDIO_IMAGE_MAP = {
+    "лофт": "studio_loft.jpg",
+    "циклорама": "studio_cyclorama.jpg",
+    "минимал": "studio_minimal.jpg",
+    "неон": "studio_neon.jpg",
+    "классика": "studio_classic.jpg",
+    "предметн": "studio_product.jpg",
+}
+
+
 class User(UserMixin, db.Model):
     __tablename__ = "users"
 
@@ -28,6 +38,9 @@ class User(UserMixin, db.Model):
     bookings = db.relationship("Booking", backref="client", lazy="dynamic")
     sessions = db.relationship("UserSession", backref="user", lazy="dynamic")
     audit_logs = db.relationship("AuditLog", backref="user", lazy="dynamic")
+    favorites = db.relationship("FavoriteStudio", backref="user", lazy="dynamic", cascade="all, delete-orphan")
+    reviews = db.relationship("Review", backref="author", lazy="dynamic", cascade="all, delete-orphan")
+    notifications = db.relationship("Notification", backref="user", lazy="dynamic", cascade="all, delete-orphan")
 
     def set_password(self, raw_password: str):
         self.password_hash = bcrypt.generate_password_hash(raw_password).decode("utf-8")
@@ -66,6 +79,25 @@ class Studio(db.Model):
     is_active = db.Column(db.Boolean, default=True, nullable=False)
 
     bookings = db.relationship("Booking", backref="studio", lazy="dynamic")
+    reviews = db.relationship("Review", backref="studio", lazy="dynamic", cascade="all, delete-orphan")
+    favorited_by = db.relationship("FavoriteStudio", backref="studio", lazy="dynamic", cascade="all, delete-orphan")
+
+    @property
+    def image_filename(self) -> str:
+        name_low = (self.name or "").lower()
+        for key, filename in STUDIO_IMAGE_MAP.items():
+            if key in name_low:
+                return filename
+        return "hero.jpg"
+
+    @property
+    def avg_rating(self) -> float:
+        ratings = [r.rating for r in self.reviews.all()]
+        return round(sum(ratings) / len(ratings), 1) if ratings else 0.0
+
+    @property
+    def reviews_count(self) -> int:
+        return self.reviews.count()
 
 
 class Equipment(db.Model):
@@ -131,3 +163,59 @@ class AuditLog(db.Model):
     details = db.Column(db.Text, nullable=False)
     severity = db.Column(db.String(16), nullable=False, default="INFO")  # INFO, WARNING, CRITICAL
     created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False, index=True)
+
+
+class FavoriteStudio(db.Model):
+    __tablename__ = "favorite_studios"
+    __table_args__ = (db.UniqueConstraint("user_id", "studio_id", name="uq_user_studio_fav"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    studio_id = db.Column(db.Integer, db.ForeignKey("studios.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+
+
+class Review(db.Model):
+    __tablename__ = "reviews"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    studio_id = db.Column(db.Integer, db.ForeignKey("studios.id"), nullable=False, index=True)
+    booking_id = db.Column(db.Integer, db.ForeignKey("bookings.id"), nullable=True, index=True)
+    rating = db.Column(db.Integer, nullable=False)  # 1..5
+    comment = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    title = db.Column(db.String(120), nullable=False)
+    message = db.Column(db.String(400), nullable=False)
+    category = db.Column(db.String(20), nullable=False, default="info")  # info, success, warning, danger
+    is_read = db.Column(db.Boolean, default=False, nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+
+
+class FeedbackMessage(db.Model):
+    __tablename__ = "feedback_messages"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(120), nullable=False)
+    subject = db.Column(db.String(150), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="new")  # new, read, resolved
+    created_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False)
+
+
+class LoginAttempt(db.Model):
+    __tablename__ = "login_attempts"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(64), nullable=False, index=True)
+    ip_address = db.Column(db.String(45), nullable=False, index=True)
+    success = db.Column(db.Boolean, default=False, nullable=False)
+    attempted_at = db.Column(db.DateTime, default=utcnow_naive, nullable=False, index=True)

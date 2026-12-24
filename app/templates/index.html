@@ -1,64 +1,213 @@
 {% extends "base.html" %}
-{% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h1 class="h3 mb-1">Каталог фотостудий и оборудования</h1>
-        <p class="text-muted mb-0">Записей в базе бронирований: <strong>{{ total_bookings_count }}</strong></p>
-    </div>
-    <form method="get" class="d-flex gap-2 align-items-center">
-        <input type="text" name="q" value="{{ search_q }}" class="form-control form-control-sm" placeholder="Поиск зала...">
-        <div class="form-check text-nowrap">
-            <input class="form-check-input" type="checkbox" name="makeup" value="1" id="makeupCheck" {% if makeup_only %}checked{% endif %}>
-            <label class="form-check-label small" for="makeupCheck">С гримеркой</label>
-        </div>
-        <button class="btn btn-sm btn-outline-primary" type="submit">Найти</button>
-    </form>
-</div>
+{% block title %}PhotoStudio IS — Премиальная аренда фотостудий{% endblock %}
 
-<div class="row g-4 mb-5">
-    {% for studio in studios %}
-    <div class="col-md-4">
-        <div class="card h-100 shadow-sm studio-card">
-            <div class="card-body d-flex flex-column">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h5 class="card-title mb-0">{{ studio.name }}</h5>
-                    <span class="badge bg-success">{{ studio.hourly_rate }} руб./ч</span>
+{% block content %}
+<!-- Hero Section -->
+<section class="ps-hero mb-5 ps-fade-in">
+    <img src="{{ url_for('static', filename='img/hero.jpg') }}" alt="Интерьер фотостудии PhotoStudio IS" class="ps-hero-img">
+    <div class="ps-hero-overlay"></div>
+    <div class="ps-hero-content">
+        <div class="ps-eyebrow">● Фотопространство нового поколения</div>
+        <h1 class="font-editorial">Свет, эстетика и полная безопасность ваших съёмок</h1>
+        <p class="lead mb-4" style="color: rgba(255,255,255,0.88); max-width: 580px;">
+            {{ total_studios_count }} дизайнерских зала с естественным светом, профессиональной техникой и онлайн-бронированием без риска накладок.
+        </p>
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+            <a href="#catalog" class="btn btn-accent btn-lg px-4">Выбрать зал</a>
+            <a href="{{ url_for('main.services') }}" class="btn btn-outline-light btn-lg px-4" style="border-radius: 999px;">Оборудование и услуги</a>
+        </div>
+    </div>
+</section>
+
+<!-- Key Metrics Strip -->
+<section class="row g-3 mb-5 ps-fade-in">
+    <div class="col-6 col-md-3">
+        <div class="ps-stat h-100">
+            <div class="ps-stat-value font-editorial">{{ total_studios_count }}</div>
+            <div class="ps-stat-label">Активных фотозалов</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ps-stat h-100">
+            <div class="ps-stat-value font-editorial">{{ total_bookings_count }}</div>
+            <div class="ps-stat-label">Оформленных бронирований</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ps-stat h-100">
+            <div class="ps-stat-value font-editorial">{{ equipment_list|length }}</div>
+            <div class="ps-stat-label">Единиц техники в аренду</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="ps-stat h-100">
+            <div class="ps-stat-value font-editorial">08–23</div>
+            <div class="ps-stat-label">Ежедневно без выходных</div>
+        </div>
+    </div>
+</section>
+
+<!-- Catalog & Filters -->
+<section id="catalog" class="mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+        <div>
+            <div class="ps-eyebrow mb-1">Каталог залов</div>
+            <h2 class="font-editorial mb-0">Подберите пространство под ваш проект</h2>
+        </div>
+        <span class="text-muted small">Найдено залов: <strong>{{ studios|length }}</strong></span>
+    </div>
+
+    <form method="get" action="{{ url_for('main.index') }}#catalog" class="ps-card p-3 p-md-4 mb-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1">Поиск по названию и описанию</label>
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Лофт, циклорама, портрет...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">Цена от (₽/ч)</label>
+                <input type="number" name="min_price" value="{{ filters.min_price }}" min="0" step="100" class="form-control" placeholder="1000">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">Цена до (₽/ч)</label>
+                <input type="number" name="max_price" value="{{ filters.max_price }}" min="0" step="100" class="form-control" placeholder="5000">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">Площадь от (м²)</label>
+                <input type="number" name="min_area" value="{{ filters.min_area }}" min="0" class="form-control" placeholder="40">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">Гостей от (чел.)</label>
+                <input type="number" name="min_capacity" value="{{ filters.min_capacity }}" min="1" class="form-control" placeholder="5">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1">Сортировка</label>
+                <select name="sort" class="form-select">
+                    <option value="default" {% if filters.sort == 'default' %}selected{% endif %}>По умолчанию</option>
+                    <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Сначала дешевле</option>
+                    <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Сначала дороже</option>
+                    <option value="area_desc" {% if filters.sort == 'area_desc' %}selected{% endif %}>По площади (больше)</option>
+                    <option value="popular" {% if filters.sort == 'popular' %}selected{% endif %}>По популярности</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-center pt-md-4">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="makeupFilter" name="makeup" value="1" {% if filters.makeup %}checked{% endif %}>
+                    <label class="form-check-label small" for="makeupFilter">Только с гримёрной комнатой</label>
                 </div>
-                <p class="card-text text-muted small flex-grow-1">{{ studio.description }}</p>
-                <ul class="list-unstyled small mb-3">
-                    <li>Площадь: <strong>{{ studio.area_sqm }} м²</strong> | Вместимость: до <strong>{{ studio.capacity }}</strong> чел.</li>
-                    <li>Гримерка: {% if studio.has_makeup_room %}<span class="text-success">Доступна (+{{ studio.makeup_room_fee }} руб.)</span>{% else %}<span class="text-muted">Нет</span>{% endif %}</li>
-                </ul>
-                <a href="{{ url_for('booking.studio_detail', studio_id=studio.id) }}" class="btn btn-primary btn-sm w-100">
-                    Календарь и бронирование
-                </a>
+            </div>
+            <div class="col-md-5 d-flex gap-2 justify-content-md-end pt-md-3">
+                {% if active_filters_count > 0 %}
+                <a href="{{ url_for('main.index') }}#catalog" class="btn btn-outline-dark btn-sm">Сбросить ({{ active_filters_count }})</a>
+                {% endif %}
+                <button type="submit" class="btn btn-dark px-4">Применить фильтры</button>
+            </div>
+        </div>
+    </form>
+
+    {% if studios %}
+    <div class="row g-4">
+        {% for studio in studios %}
+        <div class="col-md-6 col-lg-4">
+            <article class="ps-card ps-card-hover h-100 d-flex flex-column">
+                <div class="ps-studio-media">
+                    <a href="{{ url_for('booking.studio_detail', studio_id=studio.id) }}" class="d-block h-100">
+                        <img src="{{ url_for('static', filename='img/' ~ studio.image_filename) }}" alt="{{ studio.name }}" loading="lazy">
+                    </a>
+                    <span class="ps-price-badge">{{ "%.0f"|format(studio.hourly_rate) }} ₽ / час</span>
+                    {% if current_user.is_authenticated %}
+                    <form method="post" action="{{ url_for('main.toggle_favorite', studio_id=studio.id) }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="ps-fav-btn {% if studio.id in favorite_ids %}active{% endif %}" title="{% if studio.id in favorite_ids %}Убрать из избранного{% else %}Добавить в избранное{% endif %}">
+                            {% if studio.id in favorite_ids %}&#9829;{% else %}&#9825;{% endif %}
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+                <div class="p-4 d-flex flex-column flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <h3 class="h5 font-editorial mb-0">
+                            <a href="{{ url_for('booking.studio_detail', studio_id=studio.id) }}" class="text-decoration-none text-dark">{{ studio.name }}</a>
+                        </h3>
+                        {% if studio.reviews_count > 0 %}
+                        <span class="ps-pill ps-pill-accent text-nowrap">★ {{ studio.avg_rating }} ({{ studio.reviews_count }})</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-muted small mb-3 flex-grow-1">{{ studio.description[:145] }}{% if studio.description|length > 145 %}...{% endif %}</p>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span class="ps-pill">{{ studio.area_sqm }} м²</span>
+                        <span class="ps-pill">до {{ studio.capacity }} чел.</span>
+                        {% if studio.has_makeup_room %}
+                        <span class="ps-pill ps-pill-accent">Гримёрная +{{ "%.0f"|format(studio.makeup_room_fee) }} ₽</span>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex gap-2 mt-auto">
+                        <a href="{{ url_for('booking.studio_detail', studio_id=studio.id) }}" class="btn btn-dark w-100">Подробнее и бронь</a>
+                    </div>
+                </div>
+            </article>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="ps-card p-5 text-center">
+        <h4 class="font-editorial mb-2">Подходящие залы не найдены</h4>
+        <p class="text-muted mb-3">Попробуйте ослабить фильтры или сбросить поисковый запрос.</p>
+        <a href="{{ url_for('main.index') }}#catalog" class="btn btn-outline-dark">Показать все залы</a>
+    </div>
+    {% endif %}
+</section>
+
+<!-- Equipment & Services Preview -->
+<section class="mb-5">
+    <div class="ps-card p-4 p-md-5">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-5">
+                <div class="ps-eyebrow mb-1">Всё для идеального кадра</div>
+                <h2 class="font-editorial mb-3">Профессиональное оборудование и услуги</h2>
+                <p class="text-muted mb-4">
+                    Добавьте импульсный свет, видеосвет, дым-машину или гримёрную комнату прямо при оформлении бронирования — система автоматически учтёт доступность и рассчитает итоговую смету.
+                </p>
+                <a href="{{ url_for('main.services') }}" class="btn btn-dark">Смотреть весь прайс</a>
+            </div>
+            <div class="col-lg-7">
+                <div class="row g-3">
+                    {% for eq in equipment_list[:6] %}
+                    <div class="col-sm-6">
+                        <div class="p-3 rounded-4 h-100" style="background: var(--ps-bg); border: 1px solid var(--ps-border);">
+                            <div class="small text-muted mb-1">{{ eq.category }}</div>
+                            <div class="fw-semibold mb-1">{{ eq.name }}</div>
+                            <div class="d-flex justify-content-between align-items-center small">
+                                <span style="color: var(--ps-accent); font-weight: 600;">{{ "%.0f"|format(eq.hourly_rate) }} ₽/час</span>
+                                <span class="text-muted">В наличии: {{ eq.quantity_total }} шт.</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
             </div>
         </div>
     </div>
-    {% endfor %}
-</div>
+</section>
 
-<h2 class="h4 mb-3">Оборудование в аренду</h2>
-<div class="table-responsive bg-white rounded shadow-sm p-3">
-    <table class="table table-sm table-hover mb-0">
-        <thead>
-            <tr>
-                <th>Название</th>
-                <th>Категория</th>
-                <th>В наличии (шт.)</th>
-                <th class="text-end">Тариф (руб./час)</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for eq in equipment_list %}
-            <tr>
-                <td>{{ eq.name }}</td>
-                <td><span class="badge bg-secondary">{{ eq.category }}</span></td>
-                <td>{{ eq.quantity_total }}</td>
-                <td class="text-end">{{ eq.hourly_rate }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
+<!-- Recent Reviews -->
+{% if recent_reviews %}
+<section class="mb-4">
+    <div class="ps-eyebrow mb-1">Отзывы клиентов</div>
+    <h2 class="font-editorial mb-4">Впечатления о съёмках</h2>
+    <div class="row g-4">
+        {% for rev in recent_reviews %}
+        <div class="col-md-4">
+            <div class="ps-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold">{{ rev.author.full_name }}</span>
+                    <span style="color: var(--ps-accent);">{{ "★" * rev.rating }}</span>
+                </div>
+                <div class="small text-muted mb-2">Зал: {{ rev.studio.name }}</div>
+                <p class="small mb-0">{{ rev.comment }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% endblock %}
